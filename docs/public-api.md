@@ -135,10 +135,11 @@ QueryResult<T> UseQuery<TArg, T>(
 | Fixed list | `UseQuery(UserQueries.All, Api.GetAllAsync)` |
 | Fixed user | `UseQuery(UserQueries.ById(42), ct => Api.GetByIdAsync(42, ct))` |
 | Changing route | `UseQuery(UserQueries.ById(Id), Api.GetByIdAsync)` |
+| Read a cached profile without fetching | `QueryClient.GetData(UserQueries.ById(Id))` |
 | Explicit refresh | `@onclick="user.RefetchAsync"` |
 | Invalidate all searches | `await QueryClient.InvalidateAsync(UserQueries.Searches)` |
 
-Use `@{ var user = UseQuery(...); }` in the component's own markup. A [Razor code block](https://learn.microsoft.com/en-us/aspnet/core/mvc/views/razor?view=aspnetcore-10.0#razor-code-blocks) puts the local in scope for subsequent markup. Bind a button to `user.RefetchAsync` directly, or capture the local in an event lambda. A separate `@code` method can take the result as an argument. For a single imperative read outside rendering, use `QueryClient.FetchAsync`.
+Use `@{ var user = UseQuery(...); }` in the component's own markup. A [Razor code block](https://learn.microsoft.com/en-us/aspnet/core/mvc/views/razor?view=aspnetcore-10.0#razor-code-blocks) puts the local in scope for subsequent markup. Bind a button to `user.RefetchAsync` directly, or capture the local in an event lambda. A separate `@code` method can take the result as an argument. For a single read, use `QueryClient.GetData` to inspect the cache or `QueryClient.FetchAsync` to fetch when needed.
 
 ### Component lifecycle
 
@@ -195,6 +196,7 @@ Task PrefetchAsync<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
     CancellationToken cancellationToken = default)
 Task PrefetchAsync<TArg, T>(QueryKey<TArg, T> key, Func<TArg, CancellationToken, Task<T>> fetch,
     CancellationToken cancellationToken = default) where TArg : notnull
+T? GetData<T>(QueryKey<T> key)
 bool TryGetData<T>(QueryKey<T> key, [MaybeNullWhen(false)] out T value)
 void SetData<T>(QueryKey<T> key, T value)
 Task InvalidateAsync(QueryTarget target, CancellationToken cancellationToken = default)
@@ -205,12 +207,23 @@ void Clear()
 | --- | --- |
 | Fetch | Return a fresh value using the global stale time, or join or start a read. Throw the final fetch error to the caller. |
 | Prefetch | Same freshness and sharing rules. Store a success. Suppress fetch failures so speculative navigation stays usable. A later mount can retry. |
-| TryGetData | Read the exact cached value, including a stale value. Never return an observer's placeholder. Never trigger I/O. |
+| GetData | Return the last successful value for this exact key, including stale data, or `default(T)` if absent. |
+| TryGetData | Return true and the same value when present, even for a cached null, zero or false. On a miss return false and set the output to `default(T)`. |
 | SetData | Insert or replace one typed value, stamp it with the current time and clear errors and invalidation, and notify observers. An older read or cancellation cannot overwrite it. |
 | Invalidate | Mark an exact query or an entire group stale regardless of stale time. Refresh observed entries and leave unobserved entries stale. Await the active refreshes. Report read failures on query results. |
 | Clear | Drop all entries and placeholders. Detach outstanding work so its result cannot repopulate this client. Reset existing bindings. Resume reads on explicit refetch, new binding, or changed selection. |
 
 A success is fresh if its age is strictly less than the applicable stale time and no invalidation or terminal error has followed it. Zero makes even a just-written result stale. Evaluate freshness on access. Time passing alone schedules neither a render nor a fetch. Attaching a stale observer, changing to a stale key, explicit invalidation, and manual refresh can all trigger reads. Concurrent reads for the same key share one operation. Observers can have different freshness windows.
+
+### Cache-only reads
+
+```csharp
+UserDto? user = QueryClient.GetData(UserQueries.ById(id));
+```
+
+Both lookups are synchronous. They never start or wait for a request, subscribe, create an entry, update timestamps, extend retention or return a component's placeholder. An initial request with no value is a miss. During a refresh or after a refresh failure, return the last successful value. After eviction or `Clear()`, the key is absent.
+
+The key determines `T`. For `QueryKey<int>`, `GetData` returns an `int` and a miss returns `0`. For `QueryKey<UserDto>`, a miss returns `null`. Use [`TryGetData` when presence matters](blazor-examples.md#cache-only-read). Groups cannot be read.
 
 ### Concurrent operations
 
@@ -277,7 +290,9 @@ For a simple save without a handle, await the application service in a Blazor ev
 - Change page inside a local event. The selected key follows the new page without an explicit update call.
 - Change a user's team in the cache. The dependent selection changes automatically.
 - Dispose a component with queued notifications. Its callbacks cannot render the removed component.
-- Set a count to zero, then store a successful nullable result. Both values are present.
+- Read a missing profile and a profile with a pending first load. Both return null immediately. Repeated lookups start zero requests, add zero observers and leave the eviction deadline unchanged.
+- Store zero, false and a successful null. `GetData` returns each value. `TryGetData` distinguishes each hit from a miss.
+- During and after a failed refresh, both cache lookups return the previous success. A new page showing placeholder rows still has a cache miss for its own key. Eviction and `Clear()` remove the value.
 - Fail two consecutive refreshes. The last successful data and a retry action remain visible together.
 - Invalidate a fresh group while one page is loading. Its active page refreshes once after the pending read. Inactive pages wait.
 - Submit the same form twice while saving. Call the service once. Refresh each overlapping target once. Preserve the successful save if a refresh fails.

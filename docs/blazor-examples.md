@@ -6,7 +6,8 @@ Set up the base class once in the pages folder. Put a query in a `.razor.cs` pro
 
 | I want to... | Example |
 | --- | --- |
-| Read a value once in a Blazor event | [One-time read](#one-time-read) |
+| Show a cached name without a request | [Cache-only read](#cache-only-read) |
+| Fetch a value once in a Blazor event | [One-time read](#one-time-read) |
 | Observe a list with a fixed query | [Directory](#directory) |
 | Use a `.razor.cs` file and follow a route parameter | [User details](#user-details) |
 | Warm a detail page before navigation | [Prefetch on intent](#prefetch-on-intent) |
@@ -85,6 +86,37 @@ For a constant ID, declare a local before the markup that uses it.
 ```razor
 @{
     var user = UseQuery(UserQueries.ById(42), ct => Api.GetByIdAsync(42, ct));
+}
+```
+
+## Cache-only read
+
+`RecentUserLink.razor` can show a name from a previously visited profile. If the profile is missing, the link still works and displays the ID. Rendering a list of these links sends no profile requests.
+
+```razor
+@{
+    UserDto? user = QueryClient.GetData(UserQueries.ById(Id));
+}
+
+<a href="@($"/users/{Id}")">@(user?.Name ?? $"User {Id}")</a>
+
+@code {
+    [Parameter, EditorRequired] public int Id { get; set; }
+}
+```
+
+The lookup accepts stale data. A cache change alone won't rerender this link. The next time Blazor renders it, the lookup sees the latest value. Use [`UseQuery`](#user-details) for live updates.
+
+For a count, zero can mean either an empty inbox or a cache miss. Use `TryGetData` to tell them apart.
+
+```razor
+@if (QueryClient.TryGetData(UserQueries.UnreadCount, out var count))
+{
+    <span>Unread messages: @count</span>
+}
+else
+{
+    <span>Unread count unavailable</span>
 }
 ```
 
