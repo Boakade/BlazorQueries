@@ -1,0 +1,9 @@
+/.audit/
+/references/
+.vs/
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.nupkg
+*.snupkg
