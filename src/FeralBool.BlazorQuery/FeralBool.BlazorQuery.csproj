@@ -13,6 +13,7 @@
     <Description>Typed queries, shared caching and mutations for Blazor WebAssembly and Interactive Server.</Description>
     <PackageTags>blazor;webassembly;query;cache;mutations</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <DebugType>portable</DebugType>
@@ -30,6 +31,7 @@
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Update="icon.png" Pack="true" PackagePath="/" />
     <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="4.14.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.AspNetCore.Components" Version="10.0.16" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />

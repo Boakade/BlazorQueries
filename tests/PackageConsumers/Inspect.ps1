@@ -24,7 +24,7 @@ function Assert-Contents($archive, $expected) {
 $package = [IO.Compression.ZipFile]::OpenRead("$Feed/$base.nupkg")
 $symbols = [IO.Compression.ZipFile]::OpenRead("$Feed/$base.snupkg")
 try {
-    Assert-Contents $package @("$lib.dll","$lib.xml",'README.md','LICENSE')
+    Assert-Contents $package @("$lib.dll","$lib.xml",'README.md','icon.png','LICENSE')
     Assert-Contents $symbols @("$lib.pdb")
     $xml = [xml]::new()
     $xml.Load((Read-Entry $package 'FeralBool.BlazorQuery.nuspec'))
@@ -34,7 +34,7 @@ try {
         throw 'Expected FeralBool as author, the MIT license and the public project URL'
     }
     if ($meta.id -cne 'FeralBool.BlazorQuery' -or $meta.version -ne $Version -or
-        $meta.readme -ne 'README.md' -or $meta.icon -or !$meta.description -or !$meta.tags -or
+        $meta.readme -ne 'README.md' -or $meta.icon -cne 'icon.png' -or !$meta.description -or !$meta.tags -or
         $meta.frameworkReferences -or $meta.frameworkAssemblies) { throw "Unexpected manifest $($meta.OuterXml)" }
     $group = $meta.dependencies.group
     $deps = $group.dependency | ForEach-Object { "$($_.id)@$($_.version)" }
@@ -43,7 +43,7 @@ try {
         throw "Unexpected dependencies $deps"
     }
     $xml.Save("$Feed/manifest.xml")
-    foreach ($name in 'README.md','LICENSE') { (Read-Entry $package $name).Dispose() }
+    foreach ($name in 'README.md','icon.png','LICENSE') { (Read-Entry $package $name).Dispose() }
     $xml.Load((Read-Entry $package "$lib.xml"))
     if (!$xml.doc.members.member.Count) { throw 'Missing XML documentation' }
 
