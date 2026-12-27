@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -12,6 +13,27 @@ namespace BlazorQueries.Components.Tests;
 
 public sealed partial class LifecycleTests
 {
+    [Fact]
+    public async Task A_custom_client_registration_explains_how_to_enable_query_components()
+    {
+        var services = new ServiceCollection();
+        services.AddScoped(_ => DispatchProxy.Create<IQueryClient, CustomClient>());
+        services.AddBlazorQueries();
+        await using var provider = services.BuildServiceProvider();
+        await using var display = new Display(provider);
+        await display.Dispatcher.InvokeAsync(() =>
+        {
+            var error = Assert.Throws<InvalidOperationException>(() => display.Add<ReentrantPanel>());
+            Assert.Contains("AddBlazorQueries", error.Message, StringComparison.Ordinal);
+        });
+    }
+
+    public class CustomClient : DispatchProxy
+    {
+        protected override object? Invoke(MethodInfo? targetMethod, object?[]? args) =>
+            throw new NotSupportedException();
+    }
+
     [Fact]
     public async Task A_render_during_the_first_fetch_does_not_leave_a_subscription_after_disposal()
     {
