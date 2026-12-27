@@ -119,6 +119,30 @@ public class RetryTests
         Assert.Equal(42, client.GetData(Key));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Retry_uses_a_surviving_caller_when_the_first_waiter_cancels(bool observe)
+    {
+        using var scope = new ClientScope(o => o.RetryCount = 1);
+        var client = scope.Client;
+        using var caller = new CancellationTokenSource();
+        var leaving = client.PrefetchAsync(QueryOptions.Create(Key,
+            (id, token) => Task.FromException<int>(new HttpRequestException())), cancellationToken: caller.Token);
+        using var page = observe
+            ? client.Observe(Key, _ => Task.FromResult(42), () => { }, client.GetSnapshot(Key))
+            : null;
+        var survivor = page?.RefetchAsync(client.GetSnapshot(Key).Session)
+            ?? client.FetchAsync(Key, (id, _) => Task.FromResult(id));
+
+        caller.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => leaving);
+        scope.Clock.Advance(TimeSpan.FromSeconds(1));
+        await survivor.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.Equal(42, client.GetData(Key));
+    }
+
     [Fact]
     public async Task Cancellation_during_backoff_stops_retries()
     {

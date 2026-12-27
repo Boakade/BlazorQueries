@@ -365,6 +365,62 @@ public sealed class CacheUpdateTests
             }
         });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task A_newer_update_during_selection_wins_over_the_original_submission(bool explicitUpdate) =>
+        MutationHost.RunAsync(async (host, form) =>
+        {
+            var newer = form.RenameAndStore((_, _) => Task.FromResult("newer"), _ => First);
+            Task<string>? nested = null;
+            var older = form.RenameAndStore((_, _) => Task.FromResult("older"), _ =>
+            {
+                if (explicitUpdate)
+                {
+                    host.Client.SetData(First, "newer");
+                }
+                else
+                {
+                    nested = newer.ExecuteAsync(42);
+                }
+                return First;
+            });
+
+            Assert.Equal("older", await older.ExecuteAsync(42));
+            if (nested != null)
+            {
+                Assert.Equal("newer", await nested);
+            }
+            Assert.Equal("newer", host.Client.GetData(First));
+        });
+
+    [Fact]
+    public Task A_callback_failure_keeps_the_handle_pending_until_the_active_list_refresh_finishes() =>
+        MutationHost.RunAsync(async (host, form) =>
+        {
+            host.Client.SetData(List, "before");
+            var refresh = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            await host.WatchAsync(List, _ => refresh.Task);
+            var response = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var read = host.Client.FetchAsync(First, token =>
+            {
+                token.Register(() => throw new InvalidOperationException("service callback"));
+                return response.Task;
+            });
+            var save = form.RenameAndStore((_, _) => Task.FromResult("saved"), _ => First,
+                options => options.Invalidate(List));
+
+            var write = save.ExecuteAsync(42);
+            Assert.Equal("saved", await read);
+            response.SetResult("obsolete");
+            Assert.True(save.IsPending);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => save.ExecuteAsync(42));
+            refresh.SetResult("updated");
+            await Assert.ThrowsAsync<AggregateException>(() => write);
+            Assert.False(save.IsPending || save.IsError);
+            Assert.Equal("updated", host.Client.GetData(List));
+        });
+
     [Fact]
     public Task A_selector_that_clears_the_client_cannot_submit_or_invalidate_in_the_new_session() =>
         MutationHost.RunAsync(async (host, form) =>
