@@ -1,1 +1,12 @@
 #nullable enable
+FeralBool.BlazorQuery.QueryClientExtensions
+FeralBool.BlazorQuery.QueryComponentBase.UseQuery<T>(FeralBool.BlazorQuery.QueryOptions<T>! query) -> FeralBool.BlazorQuery.QueryResult<T>!
+FeralBool.BlazorQuery.QueryComponentBase.UseQuery<T>(FeralBool.BlazorQuery.QueryOptions<T>! query, FeralBool.BlazorQuery.QueryOptions? options) -> FeralBool.BlazorQuery.QueryResult<T>!
+FeralBool.BlazorQuery.QueryOptions<T>
+FeralBool.BlazorQuery.QueryOptions<T>.Key.get -> FeralBool.BlazorQuery.QueryKey<T>!
+static FeralBool.BlazorQuery.QueryClientExtensions.FetchAsync<T>(this FeralBool.BlazorQuery.IQueryClient! client, FeralBool.BlazorQuery.QueryOptions<T>! query, System.TimeSpan? staleTime = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+static FeralBool.BlazorQuery.QueryClientExtensions.PrefetchAsync<T>(this FeralBool.BlazorQuery.IQueryClient! client, FeralBool.BlazorQuery.QueryOptions<T>! query, System.TimeSpan? staleTime = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static FeralBool.BlazorQuery.QueryOptions.Create<T>(FeralBool.BlazorQuery.QueryKey<T>! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch) -> FeralBool.BlazorQuery.QueryOptions<T>!
+static FeralBool.BlazorQuery.QueryOptions.Create<T>(FeralBool.BlazorQuery.QueryKey<T>! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, System.TimeSpan staleTime) -> FeralBool.BlazorQuery.QueryOptions<T>!
+static FeralBool.BlazorQuery.QueryOptions.Create<TArg, T>(FeralBool.BlazorQuery.QueryKey<TArg, T>! key, System.Func<TArg, System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch) -> FeralBool.BlazorQuery.QueryOptions<T>!
+static FeralBool.BlazorQuery.QueryOptions.Create<TArg, T>(FeralBool.BlazorQuery.QueryKey<TArg, T>! key, System.Func<TArg, System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, System.TimeSpan staleTime) -> FeralBool.BlazorQuery.QueryOptions<T>!

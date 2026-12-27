@@ -22,7 +22,7 @@ public sealed class QueryResult<T>
     /// <summary>The displayed value, including previous rows while paging.</summary>
     public T? Data { get; }
 
-    /// <summary>True even when the displayed value is a successful null or default.</summary>
+    /// <summary>True for a cached value or placeholder, including a successful null or default.</summary>
     public bool HasData { get; }
 
     /// <summary>Returns the displayed value if available.</summary>
@@ -35,7 +35,7 @@ public sealed class QueryResult<T>
     /// <summary>The most recent terminal error for this key.</summary>
     public Exception? Error { get; }
 
-    /// <summary>Whether the last read failed.</summary>
+    /// <summary>A failed refresh sets this flag even when the last successful data is still available.</summary>
     public bool IsError => Error != null;
 
     /// <summary>Whether a read is scheduled, running or waiting for a retry.</summary>
@@ -50,7 +50,7 @@ public sealed class QueryResult<T>
     /// <summary>Whether the displayed data belongs to the previous argument.</summary>
     public bool IsPlaceholderData { get; }
 
-    /// <summary>Time of the last successful write for this key, if any.</summary>
+    /// <summary>Time of the last successful fetch or cache update for this key, if any.</summary>
     public DateTimeOffset? UpdatedAt { get; }
 
     /// <summary>Refresh this key while it remains attached. Read failures appear on the next result.</summary>

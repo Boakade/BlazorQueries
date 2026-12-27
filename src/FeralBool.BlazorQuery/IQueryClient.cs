@@ -5,7 +5,7 @@ namespace FeralBool.BlazorQuery;
 /// <summary>Reads and updates the query cache for the current dependency injection scope.</summary>
 public interface IQueryClient
 {
-    /// <summary>Returns fresh data or joins or starts a shared request. Canceling a wait affects only that caller.</summary>
+    /// <summary>Returns fresh data or waits for a shared request. Cancellation stops only this caller's wait.</summary>
     Task<T> FetchAsync<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
         CancellationToken cancellationToken = default);
 
@@ -17,7 +17,7 @@ public interface IQueryClient
     Task PrefetchAsync<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Warms the cache using the key's argument. Propagates caller cancellation.</summary>
+    /// <summary>Prefetches with the key's argument, suppresses service failures and propagates caller cancellation.</summary>
     Task PrefetchAsync<TArg, T>(QueryKey<TArg, T> key, Func<TArg, CancellationToken, Task<T>> fetch,
         CancellationToken cancellationToken = default) where TArg : notnull;
 

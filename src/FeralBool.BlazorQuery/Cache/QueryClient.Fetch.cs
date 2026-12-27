@@ -92,7 +92,7 @@ internal sealed partial class QueryClient
 
     public Task<T> FetchAsync<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
         CancellationToken cancellationToken = default) =>
-        FetchCoreAsync(key, fetch, prefetch: false, cancellationToken);
+        FetchCoreAsync(key, fetch, settings.StaleTime, prefetch: false, cancellationToken);
 
     public Task<T> FetchAsync<TArg, T>(QueryKey<TArg, T> key, Func<TArg, CancellationToken, Task<T>> fetch,
         CancellationToken cancellationToken = default) where TArg : notnull
@@ -103,7 +103,7 @@ internal sealed partial class QueryClient
 
     public Task PrefetchAsync<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
         CancellationToken cancellationToken = default) =>
-        FetchCoreAsync(key, fetch, prefetch: true, cancellationToken);
+        FetchCoreAsync(key, fetch, settings.StaleTime, prefetch: true, cancellationToken);
 
     public Task PrefetchAsync<TArg, T>(QueryKey<TArg, T> key, Func<TArg, CancellationToken, Task<T>> fetch,
         CancellationToken cancellationToken = default) where TArg : notnull
@@ -112,8 +112,8 @@ internal sealed partial class QueryClient
         return PrefetchAsync(key, ct => fetch(key.Argument, ct), cancellationToken);
     }
 
-    private Task<T> FetchCoreAsync<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
-        bool prefetch, CancellationToken token)
+    internal Task<T> FetchCoreAsync<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
+        TimeSpan staleTime, bool prefetch, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(fetch);
@@ -139,7 +139,7 @@ internal sealed partial class QueryClient
                     currentFetch.QueryFn ??= fetch;
                 }
             }
-            else if (entry.IsFresh(clock, settings.StaleTime))
+            else if (entry.IsFresh(clock, staleTime))
             {
                 ApplyRetentionIfUnused(entry);
                 return Task.FromResult(entry.Data!);

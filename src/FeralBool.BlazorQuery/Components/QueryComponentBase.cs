@@ -96,8 +96,24 @@ public abstract class QueryComponentBase : RenderBoundary, IDisposable
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(fetch);
-        var staleTime = options?.StaleTime ?? _client.DefaultStaleTime;
-        var keepPreviousData = options?.KeepPreviousData == true;
+        return UseQueryCore(key, fetch, options?.StaleTime ?? _client.DefaultStaleTime,
+            options?.KeepPreviousData == true);
+    }
+
+    /// <summary>Read a reusable query during rendering with the definition's freshness window or the client default.</summary>
+    protected QueryResult<T> UseQuery<T>(QueryOptions<T> query) => UseQuery(query, null);
+
+    /// <summary>Read a reusable query during rendering with optional display settings and a freshness override.</summary>
+    protected QueryResult<T> UseQuery<T>(QueryOptions<T> query, QueryOptions? options)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        return UseQueryCore(query.Key, query.Fetch, options?.StaleTime ?? query.StaleTime ?? _client.DefaultStaleTime,
+            options?.KeepPreviousData == true);
+    }
+
+    private QueryResult<T> UseQueryCore<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
+        TimeSpan staleTime, bool keepPreviousData)
+    {
         if (_renderingFrame?.GetValueOrDefault(key) is QuerySelection<T> repeated)
         {
             if (repeated.StaleTime != staleTime || repeated.KeepPreviousData != keepPreviousData)
