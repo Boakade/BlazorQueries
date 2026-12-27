@@ -1,4 +1,4 @@
-![FeralBool.BlazorQuery icon](https://raw.githubusercontent.com/FeralBool/BlazorQuery/0.1.0/src/FeralBool.BlazorQuery/icon.png)
+![FeralBool.BlazorQuery icon](https://raw.githubusercontent.com/FeralBool/BlazorQuery/0.1.0/docs/assets/blazorquery.svg)
 
 # FeralBool.BlazorQuery
 
