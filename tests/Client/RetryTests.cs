@@ -161,6 +161,35 @@ public class RetryTests
     }
 
     [Fact]
+    public async Task A_group_refresh_uses_the_remaining_caller_if_the_observer_leaves_before_dispatch()
+    {
+        using var scope = new ClientScope(options =>
+        {
+            options.StaleTime = TimeSpan.FromMinutes(1);
+            options.RetryCount = 1;
+        });
+        var client = scope.Client;
+        var first = new QueryKey<int, int>("profile", 41);
+        client.SetData(first, 41);
+        client.SetData(Key, 0);
+        Task<int>? joined = null;
+        using var leaving = client.Observe(Key, _ => throw new ObjectDisposedException("page"),
+            () => { }, client.GetSnapshot(Key));
+        using var trigger = client.Observe(first, _ =>
+        {
+            joined = client.FetchAsync(Key, (id, _) => Task.FromResult(id));
+            leaving.Dispose();
+            return Task.FromResult(41);
+        }, () => { }, client.GetSnapshot(first));
+
+        var refresh = client.InvalidateAsync(new QueryGroup("profile"));
+        scope.Clock.Advance(TimeSpan.FromSeconds(1));
+        await refresh.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.NotNull(joined);
+        Assert.Equal(42, await joined);
+    }
+
+    [Fact]
     public async Task Cancellation_during_backoff_stops_retries()
     {
         using var scope = new ClientScope(o => o.RetryCount = 3);

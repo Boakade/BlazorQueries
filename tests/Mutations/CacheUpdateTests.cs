@@ -231,6 +231,33 @@ public sealed class CacheUpdateTests
         });
 
     [Fact]
+    public Task Clearing_the_session_in_a_throwing_read_callback_cancels_the_save() =>
+        MutationHost.RunAsync(async (host, form) =>
+        {
+            host.Client.SetData(List, "before");
+            await host.WatchAsync(List, _ => Task.FromResult("obsolete"));
+            var response = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var read = host.Client.FetchAsync(First, token =>
+            {
+                token.Register(() =>
+                {
+                    host.Client.Clear();
+                    throw new InvalidOperationException("service callback");
+                });
+                return response.Task;
+            });
+            var save = form.RenameAndStore((_, _) => Task.FromResult("saved"), _ => First,
+                options => options.Invalidate(List));
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => save.ExecuteAsync(42));
+            response.SetResult("obsolete");
+            Assert.Equal("saved", await read);
+            Assert.False(save.IsPending || save.IsError);
+            Assert.False(host.Client.TryGetData(First, out _));
+            Assert.False(host.Client.TryGetData(List, out _));
+        });
+
+    [Fact]
     public Task A_throwing_read_cancellation_callback_cannot_skip_the_list_invalidation() =>
         MutationHost.RunAsync(async (host, form) =>
         {
