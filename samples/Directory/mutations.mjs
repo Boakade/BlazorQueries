@@ -104,6 +104,7 @@ export async function exerciseMutations({ host, page, click, wait, evidence }) {
     await button('Saving…', true).waitFor();
     await failures.uncheck();
     await click('Retry');
+    await button('Refresh').waitFor();
     await wait('h1', 'Ada King');
     assert.equal(await name.inputValue(), 'Ada Augusta');
     assert.equal(await page.getByRole('alert').count(), 0);
@@ -123,6 +124,7 @@ export async function exerciseMutations({ host, page, click, wait, evidence }) {
     await name.fill('Newer draft');
     await failures.uncheck();
     await click('Retry');
+    await button('Refresh').waitFor();
     await wait('h1', 'Ada Augusta');
     assert.equal(await name.inputValue(), 'Newer draft');
     await button('Save').waitFor();
