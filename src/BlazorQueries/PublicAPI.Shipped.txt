@@ -1,0 +1,78 @@
+#nullable enable
+BlazorQueries.BlazorQueriesOptions
+BlazorQueries.BlazorQueriesOptions.BlazorQueriesOptions() -> void
+BlazorQueries.BlazorQueriesOptions.GcTime.get -> System.TimeSpan
+BlazorQueries.BlazorQueriesOptions.GcTime.set -> void
+BlazorQueries.BlazorQueriesOptions.RetryCount.get -> int
+BlazorQueries.BlazorQueriesOptions.RetryCount.set -> void
+BlazorQueries.BlazorQueriesOptions.StaleTime.get -> System.TimeSpan
+BlazorQueries.BlazorQueriesOptions.StaleTime.set -> void
+BlazorQueries.BlazorQueriesServiceCollectionExtensions
+BlazorQueries.IQueryClient
+BlazorQueries.IQueryClient.Clear() -> void
+BlazorQueries.IQueryClient.FetchAsync<T>(BlazorQueries.QueryKey<T>! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+BlazorQueries.IQueryClient.FetchAsync<TArg, T>(BlazorQueries.QueryKey<TArg, T>! key, System.Func<TArg, System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+BlazorQueries.IQueryClient.GetData<T>(BlazorQueries.QueryKey<T>! key) -> T?
+BlazorQueries.IQueryClient.InvalidateAsync(BlazorQueries.QueryTarget! target, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+BlazorQueries.IQueryClient.PrefetchAsync<T>(BlazorQueries.QueryKey<T>! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+BlazorQueries.IQueryClient.PrefetchAsync<TArg, T>(BlazorQueries.QueryKey<TArg, T>! key, System.Func<TArg, System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+BlazorQueries.IQueryClient.SetData<T>(BlazorQueries.QueryKey<T>! key, T value) -> void
+BlazorQueries.IQueryClient.TryGetData<T>(BlazorQueries.QueryKey<T>! key, out T value) -> bool
+BlazorQueries.MutationOptions<TInput>
+BlazorQueries.MutationOptions<TInput>.Invalidate(BlazorQueries.QueryTarget! target) -> BlazorQueries.MutationOptions<TInput>!
+BlazorQueries.MutationResult<TInput, TResult>
+BlazorQueries.MutationResult<TInput, TResult>.Error.get -> System.Exception?
+BlazorQueries.MutationResult<TInput, TResult>.ExecuteAsync(TInput input, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TResult>!
+BlazorQueries.MutationResult<TInput, TResult>.IsError.get -> bool
+BlazorQueries.MutationResult<TInput, TResult>.IsPending.get -> bool
+BlazorQueries.MutationResult<TInput>
+BlazorQueries.MutationResult<TInput>.Error.get -> System.Exception?
+BlazorQueries.MutationResult<TInput>.ExecuteAsync(TInput input, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+BlazorQueries.MutationResult<TInput>.IsError.get -> bool
+BlazorQueries.MutationResult<TInput>.IsPending.get -> bool
+BlazorQueries.QueryComponentBase
+BlazorQueries.QueryComponentBase.Dispose() -> void
+BlazorQueries.QueryComponentBase.QueryClient.get -> BlazorQueries.IQueryClient!
+BlazorQueries.QueryComponentBase.QueryComponentBase() -> void
+BlazorQueries.QueryComponentBase.UseMutation<TInput, TResult>(System.Func<TInput, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>!>! execute, System.Action<BlazorQueries.MutationOptions<TInput>!>? configure = null) -> BlazorQueries.MutationResult<TInput, TResult>!
+BlazorQueries.QueryComponentBase.UseMutation<TInput>(System.Func<TInput, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! execute, System.Action<BlazorQueries.MutationOptions<TInput>!>? configure = null) -> BlazorQueries.MutationResult<TInput>!
+BlazorQueries.QueryComponentBase.UseQuery<T>(BlazorQueries.QueryKey<T>! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, BlazorQueries.QueryOptions? options = null) -> BlazorQueries.QueryResult<T>!
+BlazorQueries.QueryComponentBase.UseQuery<TArg, T>(BlazorQueries.QueryKey<TArg, T>! key, System.Func<TArg, System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, BlazorQueries.QueryOptions? options = null) -> BlazorQueries.QueryResult<T>!
+BlazorQueries.QueryGroup
+BlazorQueries.QueryGroup.QueryGroup(string! name) -> void
+BlazorQueries.QueryKey<T>
+BlazorQueries.QueryKey<T>.QueryKey(string! name) -> void
+BlazorQueries.QueryKey<TArg, T>
+BlazorQueries.QueryKey<TArg, T>.Argument.get -> TArg
+BlazorQueries.QueryKey<TArg, T>.QueryKey(string! name, TArg argument) -> void
+BlazorQueries.QueryOptions
+BlazorQueries.QueryOptions.KeepPreviousData.get -> bool
+BlazorQueries.QueryOptions.KeepPreviousData.init -> void
+BlazorQueries.QueryOptions.QueryOptions() -> void
+BlazorQueries.QueryOptions.StaleTime.get -> System.TimeSpan?
+BlazorQueries.QueryOptions.StaleTime.init -> void
+BlazorQueries.QueryResult<T>
+BlazorQueries.QueryResult<T>.Data.get -> T?
+BlazorQueries.QueryResult<T>.Error.get -> System.Exception?
+BlazorQueries.QueryResult<T>.HasData.get -> bool
+BlazorQueries.QueryResult<T>.IsError.get -> bool
+BlazorQueries.QueryResult<T>.IsFetching.get -> bool
+BlazorQueries.QueryResult<T>.IsLoading.get -> bool
+BlazorQueries.QueryResult<T>.IsPlaceholderData.get -> bool
+BlazorQueries.QueryResult<T>.IsStale.get -> bool
+BlazorQueries.QueryResult<T>.RefetchAsync() -> System.Threading.Tasks.Task!
+BlazorQueries.QueryResult<T>.TryGetData(out T value) -> bool
+BlazorQueries.QueryResult<T>.UpdatedAt.get -> System.DateTimeOffset?
+BlazorQueries.QueryTarget
+BlazorQueries.QueryTarget.Equals(BlazorQueries.QueryTarget? other) -> bool
+BlazorQueries.QueryTarget.Name.get -> string!
+BlazorQueries.RenderBoundary
+override BlazorQueries.QueryComponentBase.OnAfterRender(bool firstRender) -> void
+override BlazorQueries.QueryKey<TArg, T>.GetHashCode() -> int
+override BlazorQueries.QueryTarget.GetHashCode() -> int
+override sealed BlazorQueries.QueryTarget.Equals(object? obj) -> bool
+static BlazorQueries.BlazorQueriesServiceCollectionExtensions.AddBlazorQueries(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<BlazorQueries.BlazorQueriesOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static BlazorQueries.QueryTarget.operator !=(BlazorQueries.QueryTarget? left, BlazorQueries.QueryTarget? right) -> bool
+static BlazorQueries.QueryTarget.operator ==(BlazorQueries.QueryTarget? left, BlazorQueries.QueryTarget? right) -> bool
+virtual BlazorQueries.QueryComponentBase.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder! builder) -> void
+virtual BlazorQueries.QueryComponentBase.Dispose(bool disposing) -> void

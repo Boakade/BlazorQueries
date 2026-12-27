@@ -1,9 +1,9 @@
 using DirectoryApp;
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 using Microsoft.Extensions.DependencyInjection;
 
 var services = new ServiceCollection();
-services.AddBlazorQuery();
+services.AddBlazorQueries();
 using var provider = services.BuildServiceProvider(validateScopes: true);
 using var first = provider.CreateScope();
 using var second = provider.CreateScope();

@@ -2,7 +2,7 @@ using System.Globalization;
 using Shared;
 using Xunit;
 
-namespace FeralBool.BlazorQuery.Components.Tests;
+namespace BlazorQueries.Components.Tests;
 
 public sealed class ProbeTests
 {

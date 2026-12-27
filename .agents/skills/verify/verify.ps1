@@ -12,7 +12,7 @@ $root = (Get-Location).Path
 $book = Get-Content -LiteralPath 'docs/blazor-examples.md' -Raw
 $api = Get-Content -LiteralPath 'docs/public-api.md' -Raw
 $revision = git rev-parse --verify HEAD
-if ($LASTEXITCODE) { throw 'Run from the FeralBool.BlazorQuery repository root.' }
+if ($LASTEXITCODE) { throw 'Run from the BlazorQueries repository root.' }
 $sdk = dotnet --list-sdks | Where-Object { $_ -match '^10\.0\.\d+ ' } | Select-Object -Last 1
 if (!$sdk) { throw 'Install the .NET 10 SDK with the Razor and ASP.NET Core targeting packs.' }
 $sdk = $sdk.Split(' ')[0]
@@ -20,8 +20,8 @@ $mode = 'contract'
 if ($ClientOnly -and !$Assembly) { throw '-ClientOnly requires a built implementation via -Assembly.' }
 if ($Assembly) {
     $Assembly = (Resolve-Path -LiteralPath $Assembly).Path
-    if ([Reflection.AssemblyName]::GetAssemblyName($Assembly).Name -cne 'FeralBool.BlazorQuery') {
-        throw 'Expected an implementation assembly named FeralBool.BlazorQuery.'
+    if ([Reflection.AssemblyName]::GetAssemblyName($Assembly).Name -cne 'BlazorQueries') {
+        throw 'Expected an implementation assembly named BlazorQueries.'
     }
     $mode = if ($ClientOnly) { 'client' } else { 'assembly' }
 }
@@ -106,13 +106,13 @@ try {
         $reference = ''
         Copy-Item -LiteralPath "$PSScriptRoot/consumer.cs.txt" -Destination 'Program.cs'
         if ($Assembly) {
-            $reference = '<Reference Include="FeralBool.BlazorQuery"><HintPath>' + [Security.SecurityElement]::Escape($Assembly) + '</HintPath></Reference>'
+            $reference = '<Reference Include="BlazorQueries"><HintPath>' + [Security.SecurityElement]::Escape($Assembly) + '</HintPath></Reference>'
         } else {
             $stub = Get-Content -LiteralPath "$PSScriptRoot/surface.cs.txt" -Raw
             $registration = @(Get-Examples $api 'Registration') | Where-Object { $_.StartsWith('public static IServiceCollection') }
-            $parts = $registration -split 'public sealed class BlazorQueryOptions'
+            $parts = $registration -split 'public sealed class BlazorQueriesOptions'
             $stub = $stub.Replace('/* registration */', $parts[0].TrimEnd() + ' => throw new NotSupportedException();')
-            $stub += [Environment]::NewLine + 'public sealed class BlazorQueryOptions' + $parts[1]
+            $stub += [Environment]::NewLine + 'public sealed class BlazorQueriesOptions' + $parts[1]
             $stub = $stub.Replace('/* client */', ($client -replace '(?m)\)(?=\r?$)|notnull(?=\r?$)', '$0;'))
             $reads = @(Get-Examples $api 'Observing a query')[0] -replace '^IQueryClient QueryClient \{ get; \}\s*',''
             $writes = @(Get-Examples $api 'Mutations')[0]
@@ -149,7 +149,7 @@ try {
             switch ($name) {
                 'Fixed.razor' { $body = '@inject IUserApi Api' + [Environment]::NewLine + $body }
                 'Register.cs' {
-                    $body = $body.Replace('using FeralBool.BlazorQuery;', 'using FeralBool.BlazorQuery; static class Registration { public static void Register(Microsoft.AspNetCore.Builder.WebApplicationBuilder builder) {') + ' } }'
+                    $body = $body.Replace('using BlazorQueries;', 'using BlazorQueries; static class Registration { public static void Register(Microsoft.AspNetCore.Builder.WebApplicationBuilder builder) {') + ' } }'
                 }
                 'DirectoryToolbar.razor' { $path = $name }
             }
@@ -162,7 +162,7 @@ try {
         (Get-FileHash $dll).Hash | Add-Content -LiteralPath $log
         if ($Assembly) { Invoke-CompilerStep @($dll) 'cache' }
         @'
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 using DirectoryApp;
 static class Invalid
 {

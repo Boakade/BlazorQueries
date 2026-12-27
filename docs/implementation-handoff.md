@@ -1,11 +1,11 @@
-# Verify changes to FeralBool.BlazorQuery
+# Verify changes to BlazorQueries
 
 Use this guide when a change affects the [public API](public-api.md), rendering, or packaging. For application code, start with the [Blazor examples](blazor-examples.md).
 
 ## Build the library and run the tests
 
 1. Follow the [contributor checks](../CONTRIBUTING.md#check-your-changes) from the repository root.
-2. Run the [HTTP probe](../samples/ClientProbe/Program.cs) included in those checks. Confirm that 100 concurrent reads of a cold key receive the same value from one request.
+2. Run the [HTTP probe](../samples/ClientProbe/README.md) included in those checks. Confirm that 100 concurrent reads of a cold key receive the same value from one request.
 3. Check the second scope. It must start empty and stay empty after the probe clears it and releases a late response.
 
 ## Check the cache
@@ -53,7 +53,7 @@ For changes to the render boundary, repeat the [suppression, failure, disposal, 
 
 Run the [package checks](../tests/PackageConsumers/README.md) with fresh consumer apps. Keep the validation directory printed by the script.
 
-- Inspect the package, symbols and dependencies. Compare [preview additions](../src/FeralBool.BlazorQuery/PublicAPI.Unshipped.txt) with the [shipped signatures](../src/FeralBool.BlazorQuery/PublicAPI.Shipped.txt).
+- Inspect the package, symbols and dependencies. Compare [preview additions](../src/BlazorQueries/PublicAPI.Unshipped.txt) with the [shipped signatures](../src/BlazorQueries/PublicAPI.Shipped.txt).
 - Check the [example mappings](../tests/PackageConsumers/Examples.ps1) when changing Markdown headings or code fences. The compiler must reject a wrong result type and group arguments to `GetData` and `SetData`.
 - Confirm that Interactive Server and trimmed WebAssembly use the same package. Check a cold profile load for one request and compare JavaScript requests with the plain app.
 - Verify that two server circuits can display different results for the same key.

@@ -23,9 +23,9 @@ jobs:
         with:
           node-version: 24
       - name: Restore the solution
-        run: dotnet restore FeralBool.BlazorQuery.slnx
+        run: dotnet restore BlazorQueries.slnx
       - name: Check C# formatting
-        run: dotnet format whitespace FeralBool.BlazorQuery.slnx --no-restore --verify-no-changes
+        run: dotnet format whitespace BlazorQueries.slnx --no-restore --verify-no-changes
       - name: Check standalone consumer templates
         run: dotnet format whitespace tests/PackageConsumers --folder --exclude tests/PackageConsumers/node_modules --verify-no-changes
       - name: Test the convention checker
@@ -33,9 +33,9 @@ jobs:
       - name: Check lambda indentation, async helpers and test analyzer rules
         run: pwsh -NoProfile -File tests/VerifyConventions.ps1
       - name: Build and check the reviewed public API
-        run: dotnet build FeralBool.BlazorQuery.slnx -c Release --no-restore -warnaserror -m:1
+        run: dotnet build BlazorQueries.slnx -c Release --no-restore -warnaserror -m:1
       - name: Test the client, components and mutations
-        run: dotnet test FeralBool.BlazorQuery.slnx -c Release --no-build -m:1
+        run: dotnet test BlazorQueries.slnx -c Release --no-build -m:1
       - name: Check scoped HTTP reads and late responses
         run: dotnet run --project samples/ClientProbe -c Release --no-build
       - name: Install the sample browser driver

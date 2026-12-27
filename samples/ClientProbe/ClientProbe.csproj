@@ -6,6 +6,6 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/FeralBool.BlazorQuery/FeralBool.BlazorQuery.csproj" />
+    <ProjectReference Include="../../src/BlazorQueries/BlazorQueries.csproj" />
   </ItemGroup>
 </Project>

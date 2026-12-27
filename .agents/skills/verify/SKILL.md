@@ -1,11 +1,11 @@
 ---
 name: verify
-description: Verify FeralBool.BlazorQuery’s .NET 10 Blazor cookbook, public query API and typed cache reads. Use for 0.1.0 handoffs, API changes and consumer regressions. Separates contract compilation from real library execution.
+description: Verify the BlazorQueries .NET 10 directory examples, public query API, and typed cache reads. Check the documented contract or run a consumer against a local assembly.
 ---
 
-# Verify FeralBool.BlazorQuery
+# Verify BlazorQueries
 
-The user is a developer consuming a library. Start with the [feature map](features/README.md). Run from the repository root in PowerShell 7.2+ with Git and the .NET 10 SDK, including the ASP.NET Core targeting pack. Use the [directory sample](../../../samples/Directory/README.md#run-the-checks) for browser coverage on Interactive Server and WebAssembly.
+Start with the [feature map](features/README.md). Run from the repository root in PowerShell 7.2+ with Git and the .NET 10 SDK, including the ASP.NET Core targeting pack. Use the [directory sample](../../../samples/Directory/README.md#run-the-checks) for browser coverage on Interactive Server and WebAssembly.
 
 ## Launch
 
@@ -28,12 +28,12 @@ Repeat the command with `-Doctor` first whenever anything looks off. It reads th
 pwsh -NoProfile -File $verify
 ```
 
-Expect `PASS contract verification` and exit 0. The driver extracts the actual [cookbook](../../../docs/blazor-examples.md) fences and the client, registration, query and mutation signatures from the [API](../../../docs/public-api.md). It supplies the usual imports, an injected API for the fixed-ID snippet and a method around the registration snippet. `surface.cs.txt` supplies declaration-only scaffolding for members documented in prose. Contract mode never executes the resulting assembly. Its framework reference belongs only to the disposable consumer. A pass establishes Razor and C# compatibility with this proposed shape.
+Expect `PASS contract verification` and exit 0. The driver extracts the actual [cookbook](../../../docs/blazor-examples.md) fences and the client, registration, query and mutation signatures from the [API](../../../docs/public-api.md). It supplies the usual imports, an injected API for the fixed-ID snippet and a method around the registration snippet. `surface.cs.txt` supplies declaration-only scaffolding for members documented in prose. Contract mode never executes the resulting assembly. Its framework reference belongs only to the disposable consumer. A pass establishes Razor and C# compatibility with the documented signatures.
 
 For a trusted local implementation build, select the exact DLL. Use client mode to exercise typed cache reads in isolation. Remove `-ClientOnly` to require the complete cookbook against the real assembly. Neither mode uses the declaration scaffold. The following command discovers the single Release output under the library directory and stops if the build is missing or ambiguous.
 
 ```powershell
-$builds = @(Get-ChildItem src/FeralBool.BlazorQuery/bin/Release/net10.0 -File -Filter FeralBool.BlazorQuery.dll -ErrorAction Stop)
+$builds = @(Get-ChildItem src/BlazorQueries/bin/Release/net10.0 -File -Filter BlazorQueries.dll -ErrorAction Stop)
 if ($builds.Count -ne 1) { throw 'Expected one local Release library build.' }
 $dll = $builds[0].FullName
 pwsh -NoProfile -File $verify -Assembly $dll -ClientOnly -Doctor
@@ -56,4 +56,4 @@ The helper disables persistent build servers and removes only its own `work` dir
 
 ## Helpers
 
-`verify.ps1` is the sole entry point. `surface.cs.txt` and `consumer.cs.txt` are inputs to the scratch build. The consumer is compiled in all modes and executed only with `-Assembly`. Keep the declaration file aligned with prose changes to keys, result types and options.
+`verify.ps1` is the sole entry point. `surface.cs.txt` and `consumer.cs.txt` are inputs to the scratch build. The consumer is compiled in all modes and executed only with `-Assembly`. Keep the declaration file aligned with the documented keys, result types, and options. The [package checks](../../../tests/PackageConsumers/README.md) compile the README and the GitHub quick start separately.

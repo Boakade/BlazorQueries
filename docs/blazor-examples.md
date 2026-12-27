@@ -1,6 +1,8 @@
 # Build a user directory in Blazor
 
-[Install the package](../README.md#installation), then try the [todo list](todos.md) or run the [directory sample](../samples/Directory/README.md#try-the-directory).
+Open a profile before its request finishes, change the page of a search, or save a name while another view still shows the old one. The [directory sample](../samples/Directory/README.md#try-the-directory) lets you pause requests and see which queries refresh.
+
+New to `UseQuery`? Start with [your first query](quick-start.md) and [the cache defaults](important-defaults.md).
 
 These recipes use the same [models, keys, and service](#shared-application-types). Copy the components you need into `Components/Pages` unless a recipe specifies another folder.
 
@@ -65,7 +67,7 @@ Open `/users`. An empty array shows **No users yet.** A failed request shows **R
 Create `UserDetails.razor.cs` in the same folder as `UserDetails.razor`. Match the namespace to your app. The partial class shares the injected `Api` property with the markup.
 
 ```csharp
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 using Microsoft.AspNetCore.Components;
 
 namespace DirectoryApp.Components.Pages;
@@ -501,7 +503,7 @@ Place `DirectoryToolbar.razor` outside the folder that inherits `QueryComponentB
 
 ```razor
 @using DirectoryApp
-@using FeralBool.BlazorQuery
+@using BlazorQueries
 @inject IQueryClient Client
 
 <button @onclick="RefreshAsync">Refresh search results</button>
@@ -549,7 +551,7 @@ public interface IUserApi
 In `UserQueries.cs`, reuse the same keys for reads, writes, and invalidation. Use an immutable record for a search so equal terms and page numbers select the same entry.
 
 ```csharp
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 
 namespace DirectoryApp;
 
@@ -576,9 +578,9 @@ The factory receives the injected service on each call. Never put a definition t
 In `Program.cs`, replace the default registration with this one. The profile definition sets its own freshness window. Other queries inherit this host's one-minute window unless they override it. The package default is zero.
 
 ```csharp
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 
-builder.Services.AddBlazorQuery(options =>
+builder.Services.AddBlazorQueries(options =>
 {
 	options.StaleTime = TimeSpan.FromMinutes(1);
 });
@@ -588,7 +590,7 @@ Add the following directives to `Components/Pages/_Imports.razor`. Keep the tool
 
 ```razor
 @using DirectoryApp
-@using FeralBool.BlazorQuery
+@using BlazorQueries
 @inherits QueryComponentBase
 ```
 

@@ -1,4 +1,4 @@
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 
 namespace Shared.DirectoryPages;
 

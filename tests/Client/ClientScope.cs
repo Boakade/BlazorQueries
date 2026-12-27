@@ -1,18 +1,18 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
-namespace FeralBool.BlazorQuery.Client.Tests;
+namespace BlazorQueries.Client.Tests;
 
 internal sealed class ClientScope : IDisposable
 {
     private readonly ServiceProvider _provider;
     private readonly IServiceScope _scope;
 
-    public ClientScope(Action<BlazorQueryOptions>? configure = null)
+    public ClientScope(Action<BlazorQueriesOptions>? configure = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(Clock);
-        services.AddBlazorQuery(configure);
+        services.AddBlazorQueries(configure);
         _provider = services.BuildServiceProvider(validateScopes: true);
         _scope = _provider.CreateScope();
         Client = (QueryClient)_scope.ServiceProvider.GetRequiredService<IQueryClient>();

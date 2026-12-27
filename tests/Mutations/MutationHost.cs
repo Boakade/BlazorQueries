@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Components.RenderTree;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace FeralBool.BlazorQuery.Mutations.Tests;
+namespace BlazorQueries.Mutations.Tests;
 
 internal sealed class Form : QueryComponentBase
 {
@@ -43,7 +43,7 @@ internal sealed class MutationHost(IServiceProvider services) : Renderer(service
         TimeSpan? gcTime = null)
     {
         var services = new ServiceCollection();
-        services.AddBlazorQuery(options =>
+        services.AddBlazorQueries(options =>
         {
             options.StaleTime = TimeSpan.FromHours(1);
             options.RetryCount = retries;

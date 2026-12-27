@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace FeralBool.BlazorQuery.Mutations.Tests;
+namespace BlazorQueries.Mutations.Tests;
 
 public sealed class MutationTests
 {

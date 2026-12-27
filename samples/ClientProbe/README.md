@@ -1,4 +1,6 @@
-# Run the scoped client probe
+# Check request sharing across scopes
+
+This BlazorQueries sample calls [`IQueryClient`](../../docs/public-api.md#iqueryclient) without rendering a component. It checks which requests share a response and what happens when you clear a cache during a refresh.
 
 Run this command from the repository root with the .NET 10 SDK.
 
@@ -12,3 +14,5 @@ The probe clears Bob's cache during a refresh, delivers the late reply, and
 checks both caches. The probe installs a synchronization context for that
 refresh so it can run the client's response callback before checking the
 caches. A failed check or timeout exits with a nonzero status.
+
+To see subscriptions change as you navigate, run the [directory sample](../Directory/README.md#try-the-directory).

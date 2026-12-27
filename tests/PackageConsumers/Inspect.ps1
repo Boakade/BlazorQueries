@@ -1,7 +1,7 @@
 param([string]$Feed, [string]$Version)
 $ErrorActionPreference = 'Stop'
-$base = "FeralBool.BlazorQuery.$Version"
-$lib = 'lib/net10.0/FeralBool.BlazorQuery'
+$base = "BlazorQueries.$Version"
+$lib = 'lib/net10.0/BlazorQueries'
 
 function Read-Entry($archive, $name) {
     $entry = $archive.GetEntry($name)
@@ -15,7 +15,7 @@ function Read-Entry($archive, $name) {
 
 function Assert-Contents($archive, $expected) {
     $actual = $archive.Entries.FullName | Where-Object {
-        $_ -notin '_rels/.rels','[Content_Types].xml','FeralBool.BlazorQuery.nuspec' -and
+        $_ -notin '_rels/.rels','[Content_Types].xml','BlazorQueries.nuspec' -and
             $_ -notmatch '^package/services/metadata/core-properties/[^/]+\.psmdcp$'
     }
     if (Compare-Object $expected @($actual) -CaseSensitive) { throw "Unexpected archive contents $actual" }
@@ -27,13 +27,13 @@ try {
     Assert-Contents $package @("$lib.dll","$lib.xml",'README.md','icon.png','LICENSE')
     Assert-Contents $symbols @("$lib.pdb")
     $xml = [xml]::new()
-    $xml.Load((Read-Entry $package 'FeralBool.BlazorQuery.nuspec'))
+    $xml.Load((Read-Entry $package 'BlazorQueries.nuspec'))
     $meta = $xml.package.metadata
     if ($meta.authors -cne 'FeralBool' -or $meta.license.type -ne 'expression' -or
-        $meta.license.InnerText -cne 'MIT' -or $meta.projectUrl -ne 'https://github.com/FeralBool/BlazorQuery') {
+        $meta.license.InnerText -cne 'MIT' -or $meta.projectUrl -ne 'https://github.com/FeralBool/BlazorQueries') {
         throw 'Expected FeralBool as author, the MIT license and the public project URL'
     }
-    if ($meta.id -cne 'FeralBool.BlazorQuery' -or $meta.version -ne $Version -or
+    if ($meta.id -cne 'BlazorQueries' -or $meta.version -ne $Version -or
         $meta.readme -ne 'README.md' -or $meta.icon -cne 'icon.png' -or !$meta.description -or !$meta.tags -or
         $meta.frameworkReferences -or $meta.frameworkAssemblies) { throw "Unexpected manifest $($meta.OuterXml)" }
     $group = $meta.dependencies.group
@@ -46,7 +46,7 @@ try {
     foreach ($name in 'README.md','icon.png','LICENSE') { (Read-Entry $package $name).Dispose() }
     $xml.Load((Read-Entry $package "$lib.xml"))
     $members = $xml.doc.members.member
-    $errorFlag = $members | Where-Object name -CEQ 'P:FeralBool.BlazorQuery.QueryResult`1.IsError'
+    $errorFlag = $members | Where-Object name -CEQ 'P:BlazorQueries.QueryResult`1.IsError'
     if ($errorFlag.summary -notmatch 'refresh' -or $errorFlag.summary -notmatch 'data') {
         throw 'IsError should explain data retained after a failed refresh.'
     }
@@ -76,7 +76,7 @@ try {
             }
             if ($reader.GetGuid($info.Kind) -eq [guid]'0e8a571b-6926-466e-b4ad-8ab04611f5fe') { $info.Parent }
         }
-        $expectedSource = "https://raw.githubusercontent.com/FeralBool/BlazorQuery/$commit/*"
+        $expectedSource = "https://raw.githubusercontent.com/FeralBool/BlazorQueries/$commit/*"
         if ($sourceLink.documents.'/_/*' -cne $expectedSource) {
             throw "Source Link must map /_/* to $expectedSource. Found $($sourceLink | ConvertTo-Json)"
         }

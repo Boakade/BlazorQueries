@@ -1,6 +1,6 @@
-# FeralBool.BlazorQuery verification map
+# BlazorQueries verification map
 
-Use the [driver](../SKILL.md) from the repository root. Set `$verify = '.agents/skills/verify/verify.ps1'` and run `pwsh -NoProfile -File $verify -Doctor`. Build `FeralBool.BlazorQuery.slnx` in Release mode for assembly checks. The [sample](../../../../samples/Directory/README.md#run-the-checks) covers both interactive hosts.
+Use the [driver](../SKILL.md) from the repository root. Set `$verify = '.agents/skills/verify/verify.ps1'` and run `pwsh -NoProfile -File $verify -Doctor`. Build `BlazorQueries.slnx` in Release mode for assembly checks. The [sample](../../../../samples/Directory/README.md#run-the-checks) covers both interactive hosts.
 
 | Journey | Available proof | Further evidence |
 | --- | --- | --- |

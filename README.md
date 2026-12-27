@@ -1,87 +1,87 @@
-![FeralBool.BlazorQuery icon](https://raw.githubusercontent.com/FeralBool/BlazorQuery/0.1.0/docs/assets/blazorquery.svg)
+![BlazorQueries](https://raw.githubusercontent.com/FeralBool/BlazorQueries/main/docs/assets/blazorqueries.svg)
 
-# FeralBool.BlazorQuery
+# BlazorQueries
 
-[![NuGet](https://img.shields.io/nuget/v/FeralBool.BlazorQuery.svg)](https://www.nuget.org/packages/FeralBool.BlazorQuery)
+Fetch, cache, and refresh server data in .NET 10 Blazor. If a page and a sidebar ask for the same repository at the same time, BlazorQueries sends one request. Both components update when the result changes.
 
-FeralBool.BlazorQuery brings [TanStack Query](https://tanstack.com/query) concepts to .NET 10 Blazor. Components that request the same query key at the same time share one request. When the cache changes, subscribed components rerender.
+[Quick start](https://github.com/FeralBool/BlazorQueries/blob/main/docs/quick-start.md) · [Important defaults](https://github.com/FeralBool/BlazorQueries/blob/main/docs/important-defaults.md) · [Guides](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md) · [API reference](https://github.com/FeralBool/BlazorQueries/blob/main/docs/public-api.md) · [Run the sample](https://github.com/FeralBool/BlazorQueries/tree/main/samples/Directory)
 
-## Documentation
+## Installation
 
-[Quick start](#quick-start) · [Blazor examples](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md) · [API reference](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/public-api.md) · [Sample app](https://github.com/FeralBool/BlazorQuery/tree/1.0.0-preview/samples/Directory) · [Contributing](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/CONTRIBUTING.md)
+Use an Interactive Server or standalone WebAssembly app on .NET 10. For the source preview, clone the repository beside your app. Run these commands in the folder that contains your app's `.csproj`.
 
-## Features
+```sh
+git clone https://github.com/FeralBool/BlazorQueries.git ../BlazorQueries
+dotnet reference add ../BlazorQueries/src/BlazorQueries/BlazorQueries.csproj --project .
+```
 
-- [Typed query definitions](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/public-api.md#query-options) shared by `UseQuery`, `FetchAsync`, and `PrefetchAsync`
-- [Configurable freshness, retries, and cache lifetime](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/public-api.md#registration)
-- [Parallel and dependent queries](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md#account-overview)
-- [Prefetching](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md#prefetch-on-intent) and request cancellation
-- [Pagination with previous results](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md#search-and-paging)
-- [Mutations](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/public-api.md#mutations) that store a server response and refresh affected lists
+If you use a NuGet feed that contains the preview, install the package instead of adding a project reference.
+
+```sh
+dotnet package add BlazorQueries --version 1.0.0-preview.1 --project .
+```
+
+[Upgrading from FeralBool.BlazorQuery?](https://github.com/FeralBool/BlazorQueries/blob/main/docs/v1.0.0-preview.md#upgrade-an-existing-app)
 
 ## Quick start
 
-Use standalone Blazor WebAssembly or Interactive Server.
-
-### Installation
-
-Run this command in your app's project directory.
-
-```shell
-dotnet package add FeralBool.BlazorQuery --version 1.0.0-preview.1
-```
-
-Existing `0.1.0` calls still work. The [prefetch example](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md#prefetch-on-intent) shows how to share a profile definition across a link and a page.
-
-### Register the query client
-
-In `Program.cs`, register the client before `builder.Build()`.
+Let's show the star count for this repository. Copy [GitHubApi.cs](https://github.com/FeralBool/BlazorQueries/blob/main/docs/quick-start.md#read-the-repository) into your app. Register both services in `Program.cs` before `builder.Build()`.
 
 ```csharp
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 
-builder.Services.AddBlazorQuery();
+builder.Services.AddBlazorQueries();
+builder.Services.AddScoped<GitHubApi>();
 ```
 
-Add these directives to `_Imports.razor` in your components folder.
+Add these lines to `_Imports.razor` in the folder that contains your query components.
 
 ```razor
-@using FeralBool.BlazorQuery
+@using BlazorQueries
 @inherits QueryComponentBase
 ```
 
-### Queries, mutations, and invalidation
-
-Define the list with `QueryOptions.Create`. Pass it to `UseQuery` and invalidate it when `UseMutation` succeeds.
+Create `RepositoryStats.razor` in that folder and open `/repository` with interactivity enabled.
 
 ```razor
-@inject TodoService Api
+@page "/repository"
+@inject GitHubApi GitHub
+
+@if (Repo.IsLoading)
+{
+	<p role="status">Loading repository…</p>
+}
+@if (Repo.Data is { } repo)
+{
+	<a href="@repo.Url">@repo.Name</a>
+	<span>@repo.Stars stars</span>
+}
+@if (Repo.IsError)
+{
+	<button @onclick="Repo.RefetchAsync">Retry</button>
+}
 
 @code
 {
-	private static readonly QueryKey<Todo[]> TodosKey = new("todos");
+	private static readonly QueryKey<string, GitHubRepository> Key =
+		new("github.repository", "FeralBool/BlazorQueries");
 
-	private QueryOptions<Todo[]> List => QueryOptions.Create(TodosKey, Api.GetTodosAsync, TimeSpan.FromMinutes(1));
-	private QueryResult<Todo[]> Todos => UseQuery(List);
-
-	private MutationResult<string> AddTodo
-	{
-		get => field ??= UseMutation<string>(
-			Api.AddTodoAsync, options => options.Invalidate(TodosKey));
-	}
+	private QueryResult<GitHubRepository> Repo => UseQuery(Key, GitHub.GetRepositoryAsync);
 }
 ```
 
-Read `Todos.HasData` and `Todos.Data` in the markup to subscribe. In a click handler, call `await AddTodo.ExecuteAsync("Review pull request")`. The list refreshes after the save.
+`UseQuery` passes the repository name from the key to `GetRepositoryAsync`. Read `Repo` in the markup to subscribe. If a refresh fails, the last star count stays visible beside **Retry**.
 
-To load the list ahead of time, call `await QueryClient.PrefetchAsync(List)`. For a one-time read that ignores cached freshness, use `await QueryClient.FetchAsync(List, staleTime: TimeSpan.Zero)`.
+## Guides
 
-[See the complete example](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/todos.md) for `TodoService`, registration, and the full Razor component.
+- [Reuse a query across a link and a page](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md#prefetch-on-intent). Start the request on hover or keyboard focus.
+- [Run dependent queries](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md#account-overview). Load a profile and an unread count together, then fetch the team once you know its ID.
+- [Keep previous results while paging](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md#search-and-paging). Clear the old rows when the search term changes.
+- [Update the cache after a mutation](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md#rename-a-user). Use the saved profile immediately and refresh the lists that show its name.
+- [Invalidate a query after a write](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md#remove-a-favorite). When the API returns no data, request the updated favorites list.
 
-## Acknowledgment
+## About
 
-BlazorQuery is an independent open-source project inspired by TanStack Query. It is not affiliated with or endorsed by TanStack.
+BlazorQueries is an independent project inspired by [TanStack Query](https://tanstack.com/query). It is not affiliated with or endorsed by TanStack.
 
-## License
-
-[MIT](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/LICENSE)
+[Contributing](https://github.com/FeralBool/BlazorQueries/blob/main/CONTRIBUTING.md) · [MIT license](https://github.com/FeralBool/BlazorQueries/blob/main/LICENSE)

@@ -1,10 +1,10 @@
 using System.Net;
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 
 var builder = WebApplication.CreateBuilder();
 builder.WebHost.ConfigureKestrel(server => server.Listen(IPAddress.Loopback, 0));
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
-builder.Services.AddBlazorQuery(options => options.RetryCount = 0);
+builder.Services.AddBlazorQueries(options => options.RetryCount = 0);
 
 await using var app = builder.Build();
 var alice = new DelayedProfile("Alice");

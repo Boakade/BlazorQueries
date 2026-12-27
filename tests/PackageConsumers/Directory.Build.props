@@ -8,6 +8,6 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup Condition="'$(Plain)' != 'true'">
-    <PackageReference Include="FeralBool.BlazorQuery" Version="[$(CandidateVersion)]" />
+    <PackageReference Include="BlazorQueries" Version="[$(CandidateVersion)]" />
   </ItemGroup>
 </Project>

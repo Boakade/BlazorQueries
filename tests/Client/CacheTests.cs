@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace FeralBool.BlazorQuery.Client.Tests;
+namespace BlazorQueries.Client.Tests;
 
 public class CacheTests
 {

@@ -1,4 +1,6 @@
-# Directory sample and lifecycle tests
+# BlazorQueries directory sample
+
+Run the app to see [prefetching, paging, and mutations](../../docs/blazor-examples.md) with a local API. Use the request counter to tell a cache hit from a network call. For a smaller example that reads live GitHub data, start with the [quick start](../../docs/quick-start.md).
 
 Interactive Server and standalone WebAssembly share [Razor pages](Shared/DirectoryPages) and a [profile query](Shared/DirectoryPages/DirectoryQueries.cs). The sample keeps results fresh for one minute so opening a prefetched profile reuses the response. The library default is zero.
 
@@ -38,8 +40,8 @@ Stop both hosts before running the automated checks.
 Use the .NET 10 SDK, Node.js 22 or later, and Chrome. Run these commands from the repository root in PowerShell. Ports 5218 and 5219 must be free. For Edge, set `$env:BROWSER_CHANNEL = 'msedge'`.
 
 ```powershell
-dotnet build FeralBool.BlazorQuery.slnx -c Release
-dotnet test FeralBool.BlazorQuery.slnx -c Release --no-build
+dotnet build BlazorQueries.slnx -c Release
+dotnet test BlazorQueries.slnx -c Release --no-build
 Set-Location samples/Directory
 npm ci --ignore-scripts
 npm test
@@ -105,7 +107,7 @@ The browser also drives these host-specific checks.
 
 ## Component lifecycle
 
-[QueryComponentBase](../../src/FeralBool.BlazorQuery/Components/QueryComponentBase.cs) tracks the keys read during each render. After rendering, it releases unused subscriptions and skips keys already replaced by a later render. A getter called outside rendering reads a snapshot.
+[QueryComponentBase](../../src/BlazorQueries/Components/QueryComponentBase.cs) tracks the keys read during each render. After rendering, it releases unused subscriptions and skips keys already replaced by a later render. A getter called outside rendering reads a snapshot.
 
 When upgrading Blazor, run the [overlapping-render tests](../../tests/Components/LifecycleTests.cs). They check that every successful interactive render of a surviving component receives its own after-render callback. The [.NET 10 renderer](https://github.com/dotnet/aspnetcore/blob/release/10.0/src/Components/Components/src/RenderTree/Renderer.cs#L797-L885) provides these callbacks without a render ID.
 

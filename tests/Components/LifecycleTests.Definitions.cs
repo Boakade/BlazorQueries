@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Xunit;
 
-namespace FeralBool.BlazorQuery.Components.Tests;
+namespace BlazorQueries.Components.Tests;
 
 public sealed partial class LifecycleTests
 {

@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
   <PropertyGroup>
-    <AssemblyName>FeralBool.BlazorQuery.Directory</AssemblyName>
+    <AssemblyName>BlazorQueries.Directory</AssemblyName>
     <RootNamespace>Shared</RootNamespace>
     <StaticWebAssetBasePath>_content/Shared</StaticWebAssetBasePath>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../src/FeralBool.BlazorQuery/FeralBool.BlazorQuery.csproj" />
-    <InternalsVisibleTo Include="FeralBool.BlazorQuery.Components.Tests" />
+    <ProjectReference Include="../../../src/BlazorQueries/BlazorQueries.csproj" />
+    <InternalsVisibleTo Include="BlazorQueries.Components.Tests" />
     <InternalsVisibleTo Include="Server" />
-    <Using Include="FeralBool.BlazorQuery" />
+    <Using Include="BlazorQueries" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
   </ItemGroup>
 </Project>

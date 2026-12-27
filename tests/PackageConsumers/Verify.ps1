@@ -13,9 +13,9 @@ Push-Location $root
 try {
     Write-Host "Validation directory $run"
     if ((dotnet --version) -notmatch '^10\.') { throw '.NET 10 SDK required' }
-    dotnet pack src/FeralBool.BlazorQuery -c Release -o $feed -p:ContinuousIntegrationBuild=true -warnaserror
+    dotnet pack src/BlazorQueries -c Release -o $feed -p:ContinuousIntegrationBuild=true -warnaserror
     & "$PSScriptRoot/Inspect.ps1" -Feed $feed -Version $version
-    $name = "FeralBool.BlazorQuery.$version.nupkg"
+    $name = "BlazorQueries.$version.nupkg"
     $hash = (Get-FileHash "$feed/$name").Hash
     "$hash  $name" | Set-Content "$feed/sha256.txt"
     @'
@@ -26,7 +26,7 @@ try {
     <add key="nuget" value="https://api.nuget.org/v3/index.json" />
   </packageSources>
   <packageSourceMapping>
-    <packageSource key="candidate"><package pattern="FeralBool.BlazorQuery" /></packageSource>
+    <packageSource key="candidate"><package pattern="BlazorQueries" /></packageSource>
     <packageSource key="nuget"><package pattern="*" /></packageSource>
   </packageSourceMapping>
   <fallbackPackageFolders><clear /></fallbackPackageFolders>
@@ -52,8 +52,8 @@ try {
             dotnet restore $project --configfile $config @props -warnaserror
             $assets = Get-Content "$dir/obj/project.assets.json" -Raw | ConvertFrom-Json -AsHashtable
             if ($assets.libraries.Values.type -contains 'project') { throw "Unexpected project reference in $id" }
-            $dependency = $assets.libraries["FeralBool.BlazorQuery/$version"]
-            $archive = "$env:NUGET_PACKAGES/feralbool.blazorquery/$version/$($name.ToLowerInvariant())"
+            $dependency = $assets.libraries["BlazorQueries/$version"]
+            $archive = "$env:NUGET_PACKAGES/blazorqueries/$version/$($name.ToLowerInvariant())"
             if ($plain) {
                 if ($dependency -or (Test-Path $archive)) { throw "Control restored the library" }
             } elseif ($dependency.type -ne 'package' -or (Get-FileHash $archive).Hash -ne $hash) {
@@ -61,8 +61,8 @@ try {
             }
             dotnet publish $project --no-restore @props -m:1 -warnaserror -o "$run/published/$id"
             if ($target -eq 'Wasm' -and !$plain) {
-                $inputDll = Get-Item "$env:NUGET_PACKAGES/feralbool.blazorquery/$version/lib/net10.0/FeralBool.BlazorQuery.dll"
-                $linked = Get-Item "$dir/obj/Release/net10.0/linked/FeralBool.BlazorQuery.dll"
+                $inputDll = Get-Item "$env:NUGET_PACKAGES/blazorqueries/$version/lib/net10.0/BlazorQueries.dll"
+                $linked = Get-Item "$dir/obj/Release/net10.0/linked/BlazorQueries.dll"
                 if ((Get-FileHash $linked).Hash -eq (Get-FileHash $inputDll).Hash) {
                     throw "The linker copied the library unchanged in $id"
                 }
@@ -72,7 +72,7 @@ try {
     }
     $env:NUGET_PACKAGES = "$run/packages/examples"
     & "$PSScriptRoot/Examples.ps1" -Root $root -Work "$run/examples" -Version $version -Config $config
-    if ((Get-FileHash "$env:NUGET_PACKAGES/feralbool.blazorquery/$version/$($name.ToLowerInvariant())").Hash -ne $hash) {
+    if ((Get-FileHash "$env:NUGET_PACKAGES/blazorqueries/$version/$($name.ToLowerInvariant())").Hash -ne $hash) {
         throw 'Examples restored different bytes'
     }
     if ($IncludeBaseline) {
@@ -80,7 +80,7 @@ try {
         Expand-Archive -LiteralPath "$run/baseline.zip" -DestinationPath "$run/baseline"
         $env:NUGET_PACKAGES = "$run/packages/legacy"
         & "$PSScriptRoot/Examples.ps1" -Root "$run/baseline" -Work "$run/legacy" -Version $version -Config $config -Baseline
-        if ((Get-FileHash "$env:NUGET_PACKAGES/feralbool.blazorquery/$version/$($name.ToLowerInvariant())").Hash -ne $hash) {
+        if ((Get-FileHash "$env:NUGET_PACKAGES/blazorqueries/$version/$($name.ToLowerInvariant())").Hash -ne $hash) {
             throw 'The v0.1.0 examples restored different bytes'
         }
     }

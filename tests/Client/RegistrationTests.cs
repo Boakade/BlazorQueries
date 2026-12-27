@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FeralBool.BlazorQuery.Client.Tests;
+namespace BlazorQueries.Client.Tests;
 
 public class RegistrationTests
 {
@@ -8,16 +8,16 @@ public class RegistrationTests
     public async Task Registration_is_scoped_idempotent_and_copies_configuration()
     {
         var services = new ServiceCollection();
-        BlazorQueryOptions? saved = null;
-        Assert.Same(services, services.AddBlazorQuery());
-        services.AddBlazorQuery(options =>
+        BlazorQueriesOptions? saved = null;
+        Assert.Same(services, services.AddBlazorQueries());
+        services.AddBlazorQueries(options =>
         {
             options.StaleTime = TimeSpan.FromDays(1);
             saved = options;
         });
         saved!.StaleTime = TimeSpan.Zero;
-        services.AddBlazorQuery();
-        Assert.Throws<InvalidOperationException>(() => services.AddBlazorQuery(_ => { }));
+        services.AddBlazorQueries();
+        Assert.Throws<InvalidOperationException>(() => services.AddBlazorQueries(_ => { }));
         using var provider = services.BuildServiceProvider(validateScopes: true);
         using var first = provider.CreateScope();
         using var second = provider.CreateScope();
@@ -35,9 +35,9 @@ public class RegistrationTests
     {
         var services = new ServiceCollection();
         var negative = TimeSpan.FromTicks(-1);
-        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddBlazorQuery(o => o.GcTime = negative));
-        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddBlazorQuery(o => o.StaleTime = negative));
-        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddBlazorQuery(o => o.RetryCount = -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddBlazorQueries(o => o.GcTime = negative));
+        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddBlazorQueries(o => o.StaleTime = negative));
+        Assert.Throws<ArgumentOutOfRangeException>(() => services.AddBlazorQueries(o => o.RetryCount = -1));
         Assert.Empty(services);
     }
 

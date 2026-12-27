@@ -52,7 +52,7 @@ $proposal = Read-Examples 'v1.0.md' @{
     'Choosing a read' = 'Read.cs'
 }
 $proposal['Models.cs'] = $book['Models.cs']
-$proposal['Program.cs'] = "using FeralBool.BlazorQuery;`nbuilder.Services.AddBlazorQuery();"
+$proposal['Program.cs'] = "using BlazorQueries;`nbuilder.Services.AddBlazorQueries();"
 
 function Read-Blocks([string]$path, [int]$count) {
     $markdown = Get-Content -LiteralPath $path -Raw
@@ -74,7 +74,7 @@ function Build-Examples([string]$Directory, [hashtable]$Files) {
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="FeralBool.BlazorQuery" Version="[$Version]" />
+    <PackageReference Include="BlazorQueries" Version="[$Version]" />
   </ItemGroup>
 </Project>
 "@ | Set-Content -LiteralPath "$Directory/DirectoryApp.csproj"
@@ -86,17 +86,20 @@ function Build-Examples([string]$Directory, [hashtable]$Files) {
 '@ | Set-Content -LiteralPath "$Directory/_Imports.razor"
     foreach ($name in $Files.Keys) {
         $body = $Files[$name]
+        if ($Baseline) {
+            $body = $body.Replace('using FeralBool.BlazorQuery', 'using BlazorQueries').Replace('AddBlazorQuery(', 'AddBlazorQueries(')
+        }
         $path = "$pages/$name"
         switch ($name) {
             'Fixed.razor' { $body = "@inject IUserApi Api`n$body" }
             'DirectoryToolbar.razor' { $path = "$Directory/$name" }
             'Program.cs' {
                 $path = "$Directory/$name"
-                $body = $body.Replace('using FeralBool.BlazorQuery;', "using FeralBool.BlazorQuery;`nvar builder = WebApplication.CreateBuilder();")
+                $body = $body.Replace('using BlazorQueries;', "using BlazorQueries;`nvar builder = WebApplication.CreateBuilder();")
             }
             'Read.cs' {
                 $body = @"
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 namespace DirectoryApp;
 static class Read
 {
@@ -127,33 +130,43 @@ Build-Examples "$Work/Contract" @{
     'Models.cs' = $book['Models.cs']
     'DirectoryPage.razor' = $api[0]
     'Details.razor' = "@inject IUserApi Api`n$($api[1])`n@code { [Parameter] public int Id { get; set; }`n$($api[2])`n}"
-    'Program.cs' = "using FeralBool.BlazorQuery;`n$($api[3])"
+    'Program.cs' = "using BlazorQueries;`n$($api[3])"
     '_Imports.razor' = $api[4]
-    'UserQueries.cs' = "using FeralBool.BlazorQuery;`nnamespace DirectoryApp;`n$($api[7])"
+    'UserQueries.cs' = "using BlazorQueries;`nnamespace DirectoryApp;`n$($api[7])"
     'Read.cs' = $api[10]
 }
-$readmePath = $Baseline ? "$Root/README.md" : "$env:NUGET_PACKAGES/feralbool.blazorquery/$Version/README.md"
+$readmePath = $Baseline ? "$Root/README.md" : "$env:NUGET_PACKAGES/blazorqueries/$Version/README.md"
 $readme = Read-Blocks $readmePath 3
-$todos = Read-Examples 'todos.md' @{
-    'Create the HTTP service' = 'TodoService.cs'
-    'Register the service' = 'Program.cs'
-    'Display and add todos' = 'TodoList.razor'
-}
-Build-Examples "$Work/Readme" @{
-    'Program.cs' = $readme[0]
-    '_Imports.razor' = $readme[1]
-    'TodoList.razor' = $readme[2]
-    'TodoService.cs' = $todos['TodoService.cs']
-}
-$todos['_Imports.razor'] = $readme[1]
-Build-Examples "$Work/Todos" $todos
 if ($Baseline) {
-    Write-Output 'Compiled the original v0.1.0 examples against the candidate.'
+    $guideDirectory = "$Work/Todos"
+    $component = 'TodoList.razor'
+    $guide = Read-Examples 'todos.md' @{
+        'Create the HTTP service' = 'TodoService.cs'
+        'Register the service' = 'Program.cs'
+        'Display and add todos' = $component
+    }
+} else {
+    $guideDirectory = "$Work/QuickStart"
+    $component = 'RepositoryStats.razor'
+    $guide = Read-Examples 'quick-start.md' @{
+        'Read the repository' = 'GitHubApi.cs'
+        'Register the services' = 'Program.cs'
+        'Show the repository' = $component
+    }
+}
+$guide['_Imports.razor'] = $readme[1]
+$readmeFiles = $guide.Clone()
+$readmeFiles['Program.cs'] = $readme[0]
+$readmeFiles[$component] = $readme[2]
+Build-Examples "$Work/Readme" $readmeFiles
+Build-Examples $guideDirectory $guide
+if ($Baseline) {
+    Write-Output 'Compiled the v0.1.0 examples with the renamed imports and registration method.'
     return
 }
 
 @'
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 using DirectoryApp;
 static class Invalid
 {

@@ -3,15 +3,15 @@
 Run these commands from the repository root with the .NET 10 SDK, PowerShell 7.4+, Node.js 24 and Chrome installed. Set `BROWSER_CHANNEL=msedge` to use Edge. Restore needs access to NuGet.org and npm.
 
 ```powershell
-dotnet build FeralBool.BlazorQuery.slnx -c Release -warnaserror -m:1
-dotnet test FeralBool.BlazorQuery.slnx -c Release --no-build -m:1
+dotnet build BlazorQueries.slnx -c Release -warnaserror -m:1
+dotnet test BlazorQueries.slnx -c Release --no-build -m:1
 npm ci --prefix tests/PackageConsumers --ignore-scripts
 pwsh -NoProfile -File tests/PackageConsumers/Verify.ps1 -IncludeBaseline
 ```
 
 [CI](../../.github/workflows/verify.yml) also runs the [Directory sample](../../samples/Directory/README.md) on both hosts and after trimming. All artifacts stay local.
 
-`-IncludeBaseline` requires the local `v0.1.0` tag. It extracts only the original README and guides, compiles their examples against the candidate in a separate package cache and checks the restored hash. Omit the switch for a current-only run in a shallow checkout. CI runs both sets.
+`-IncludeBaseline` requires the local `v0.1.0` tag. It extracts the original README and guides and updates only the namespace imports and registration method in their examples. It compiles those examples against the candidate in a separate package cache and checks the restored hash. Omit the switch for a current-only run in a shallow checkout. CI runs both sets.
 
 ## What a pass means
 
@@ -31,9 +31,9 @@ The WebAssembly apps use [partial trimming](https://learn.microsoft.com/en-us/as
 
 ## Examples and compatibility
 
-[Examples.ps1](Examples.ps1) compiles the packaged README, [todo component](../../docs/todos.md), directory recipes, design examples, API examples, and [preview calls](Preview.razor). The script supplies missing imports and application types. It skips declaration-only signatures.
+[Examples.ps1](Examples.ps1) compiles the packaged README and the [GitHub repository quick start](../../docs/quick-start.md) as separate apps. It also compiles the directory guides, design examples, API examples, and [preview calls](Preview.razor). It supplies missing imports and application types and skips declaration-only signatures. Compilation makes no GitHub API calls.
 
-The compiler must reject all six invalid calls at the expected lines. See `examples/reject.log`. Review [new signatures](../../src/FeralBool.BlazorQuery/PublicAPI.Unshipped.txt) against the [0.1.0 baseline](../../src/FeralBool.BlazorQuery/PublicAPI.Shipped.txt).
+The compiler must reject all six invalid calls at the expected lines. See `examples/reject.log`. Review [new signatures](../../src/BlazorQueries/PublicAPI.Unshipped.txt) against the [0.1.0 baseline](../../src/BlazorQueries/PublicAPI.Shipped.txt).
 
 ## Transfer measurement
 
@@ -52,4 +52,4 @@ The WebAssembly library itself transferred 14,076 compressed bytes. Changes to t
 
 ## Before publication
 
-Build from a clean checkout of [FeralBool/BlazorQuery](https://github.com/FeralBool/BlazorQuery). Check the repository URL and commit in the manifest and the Source Link mapping in the portable symbols. Confirm NuGet ownership before release. The package checks require the FeralBool author and MIT license. Rerun these checks on the final package. Test AOT separately before claiming support.
+Build from a clean checkout of [FeralBool/BlazorQueries](https://github.com/FeralBool/BlazorQueries). Check the repository URL and commit in the manifest and the Source Link mapping in the portable symbols. Confirm NuGet ownership before release. The package checks require the FeralBool author and MIT license. Rerun these checks on the final package. Test AOT separately before claiming support.

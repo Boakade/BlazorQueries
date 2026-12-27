@@ -1,6 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 
-namespace FeralBool.BlazorQuery.Client.Tests;
+namespace BlazorQueries.Client.Tests;
 
 public sealed class QueryDefinitionTests
 {

@@ -20,7 +20,7 @@
         var clock = new Clock();
         using var services = new ServiceCollection()
             .AddSingleton<TimeProvider>(clock)
-            .AddBlazorQuery(options => options.StaleTime = TimeSpan.FromMinutes(10))
+            .AddBlazorQueries(options => options.StaleTime = TimeSpan.FromMinutes(10))
             .BuildServiceProvider(validateScopes: true);
         using var scope = services.CreateScope();
         var client = scope.ServiceProvider.GetRequiredService<IQueryClient>();

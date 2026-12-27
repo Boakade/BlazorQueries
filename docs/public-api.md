@@ -1,10 +1,10 @@
-# FeralBool.BlazorQuery API reference
+# BlazorQueries API reference
 
-The `FeralBool.BlazorQuery` namespace contains the public API for version `1.0.0-preview.1`. Signature blocks omit method bodies. Examples use the [directory models and service](blazor-examples.md#shared-application-types).
+Version `1.0.0-preview.1` uses the `BlazorQueries` namespace. Start with the [quick start](quick-start.md) for a working page or [important defaults](important-defaults.md) for cache behavior. The snippets below use the [directory models and service](blazor-examples.md#shared-application-types).
 
 | Goal | API |
 | --- | --- |
-| Configure a host | [AddBlazorQuery](#registration) |
+| Configure a host | [AddBlazorQueries](#registration) |
 | Identify a result or invalidate related queries | [QueryKey and QueryGroup](#typed-query-keys) |
 | Share a read across components and event handlers | [QueryOptions.Create](#query-options) |
 | Keep a component up to date | [UseQuery](#observing-a-query) |
@@ -98,29 +98,29 @@ private QueryResult<UserDto> Profile =>
 
 ## Registration
 
-`BlazorQueryServiceCollectionExtensions.AddBlazorQuery` registers a scoped `IQueryClient` and returns the original service collection. Each Interactive Server circuit has its own cache. In standalone WebAssembly the default scope lasts for the app's lifetime.
+`BlazorQueriesServiceCollectionExtensions.AddBlazorQueries` registers a scoped `IQueryClient` and returns the original service collection. Each Interactive Server circuit has its own cache. In standalone WebAssembly the default scope lasts for the app's lifetime.
 
-With `using FeralBool.BlazorQuery;` in `Program.cs`, the default registration is one call.
+With `using BlazorQueries;` in `Program.cs`, the default registration is one call.
 
 ```csharp
-builder.Services.AddBlazorQuery();
+builder.Services.AddBlazorQueries();
 ```
 
 The following directives in the pages folder's `_Imports.razor` give components in that folder and its subfolders access to the protected query and mutation methods.
 
 ```razor
-@using FeralBool.BlazorQuery
+@using BlazorQueries
 @inherits QueryComponentBase
 ```
 
 A component that needs an unrelated base class can [inject the client directly](blazor-examples.md#refresh-from-an-existing-component). The client provides imperative operations without a live subscription.
 
 ```csharp
-public static IServiceCollection AddBlazorQuery(
+public static IServiceCollection AddBlazorQueries(
 	this IServiceCollection services,
-	Action<BlazorQueryOptions>? configure = null)
+	Action<BlazorQueriesOptions>? configure = null)
 
-public sealed class BlazorQueryOptions
+public sealed class BlazorQueriesOptions
 {
 	public TimeSpan StaleTime { get; set; }
 	public TimeSpan GcTime { get; set; }
@@ -171,7 +171,7 @@ A group matches the exact name across types and arguments. It can target invalid
 
 ## Observing a query
 
-`QueryComponentBase` derives from `ComponentBase` through [RenderBoundary](../src/FeralBool.BlazorQuery/Components/RenderBoundary.cs). It exposes these protected members and the [mutation methods](#mutations).
+`QueryComponentBase` derives from `ComponentBase` through [RenderBoundary](../src/BlazorQueries/Components/RenderBoundary.cs). It exposes these protected members and the [mutation methods](#mutations).
 
 ```csharp
 IQueryClient QueryClient { get; }
@@ -191,7 +191,7 @@ QueryResult<T> UseQuery<TArg, T>(
 	QueryOptions? options = null) where TArg : notnull
 ```
 
-Reading a query property in the component's markup subscribes the component to the key. The [todo example](todos.md#display-and-add-todos) passes an injected service method directly to `UseQuery`.
+Reading a query property in the component's markup subscribes the component to the key. The [repository example](quick-start.md#show-the-repository) passes `GitHub.GetRepositoryAsync` directly to `UseQuery`.
 
 Pass a [query definition](#query-options) to reuse the same read across a link and a page. The key overloads accept a function that takes a cancellation token, with or without the key's argument. The argument stays the same on every attempt. This keeps retries tied to the original ID even if a route parameter changes.
 
@@ -263,7 +263,7 @@ Call `await QueryClient.FetchAsync(query)` for a result or `await QueryClient.Pr
 
 For one call, pass a nonnegative `staleTime`. Zero requests current data. Omit the argument or pass `null` to inherit the definition's window, then the client default. Other observers keep their own settings. See [prefetch on intent](blazor-examples.md#prefetch-on-intent).
 
-Custom `IQueryClient` implementations can use definitions without a freshness window. Setting a window on the definition or call requires the client from `AddBlazorQuery`. Otherwise the extension throws `NotSupportedException`.
+Custom `IQueryClient` implementations can use definitions without a freshness window. Setting a window on the definition or call requires the client from `AddBlazorQueries`. Otherwise the extension throws `NotSupportedException`.
 
 ### Cache-only reads
 

@@ -8,7 +8,7 @@ using Shared;
 using Shared.Pages;
 using Xunit;
 
-namespace FeralBool.BlazorQuery.Components.Tests;
+namespace BlazorQueries.Components.Tests;
 
 public sealed partial class LifecycleTests
 {
@@ -87,7 +87,7 @@ public sealed partial class LifecycleTests
     public async Task Pending_reads_release_a_departed_component(bool shared, int retries)
     {
         var services = new ServiceCollection();
-        services.AddBlazorQuery(o => o.RetryCount = retries);
+        services.AddBlazorQueries(o => o.RetryCount = retries);
         services.AddProbe();
         using var provider = services.BuildServiceProvider();
         using var display = new Display(provider);
@@ -230,10 +230,10 @@ public sealed partial class LifecycleTests
         Assert.Empty(panel.History[1]);
     });
 
-    private static async Task RunAsync(Func<Display, Probe, Task> test, Action<BlazorQueryOptions>? configure = null)
+    private static async Task RunAsync(Func<Display, Probe, Task> test, Action<BlazorQueriesOptions>? configure = null)
     {
         var services = new ServiceCollection();
-        services.AddBlazorQuery(configure);
+        services.AddBlazorQueries(configure);
         services.AddProbe();
         await using var provider = services.BuildServiceProvider();
         await using var display = new Display(provider);

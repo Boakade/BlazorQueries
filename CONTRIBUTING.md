@@ -1,4 +1,6 @@
-# Contributing to FeralBool.BlazorQuery
+# Contributing to BlazorQueries
+
+Start with the [quick start](docs/quick-start.md) to try the public API or run the [directory sample](samples/Directory/README.md) to reproduce a rendering issue. The [verification guide](docs/implementation-handoff.md) lists the expected behavior on both hosts.
 
 Reproduce a bug with a failing test before fixing it. For a refactor, test the behavior you need to preserve. Changes to the [public API](docs/public-api.md), including parameter names, need a separate review.
 
@@ -6,9 +8,9 @@ Reproduce a bug with a failing test before fixing it. For a refactor, test the b
 
 | Concern | Where to work | Where to test |
 | --- | --- | --- |
-| Sharing, retries, invalidation, and retention | [Cache](src/FeralBool.BlazorQuery/Cache) | [Client tests](tests/Client) |
-| Rendering, subscriptions, and disposal | [Components](src/FeralBool.BlazorQuery/Components) | [Lifecycle tests](tests/Components) |
-| Writes and invalidation on success | [Mutations](src/FeralBool.BlazorQuery/Mutations) | [Mutation tests](tests/Mutations) |
+| Sharing, retries, invalidation, and retention | [Cache](src/BlazorQueries/Cache) | [Client tests](tests/Client) |
+| Rendering, subscriptions, and disposal | [Components](src/BlazorQueries/Components) | [Lifecycle tests](tests/Components) |
+| Writes and invalidation on success | [Mutations](src/BlazorQueries/Mutations) | [Mutation tests](tests/Mutations) |
 | Contributor checks | [Convention checker](tests/VerifyConventions.ps1) | [Checker tests](tests/VerifyConventions.Tests.ps1) |
 
 `QueryClient` owns one cache per scope. Each `QueryEntry<T>` holds the state for one key. When callers share an `InFlightFetch<T>`, canceling one wait must leave the request running for the others. Run callbacks outside the cache lock.
@@ -58,13 +60,13 @@ Review Razor markup, inline C#, and Markdown examples by hand. Move longer compo
 Run these commands from the repository root with Git, the .NET 10 SDK, and PowerShell 7.4 or later.
 
 ```powershell
-dotnet restore FeralBool.BlazorQuery.slnx
-dotnet format whitespace FeralBool.BlazorQuery.slnx --no-restore --verify-no-changes
+dotnet restore BlazorQueries.slnx
+dotnet format whitespace BlazorQueries.slnx --no-restore --verify-no-changes
 dotnet format whitespace tests/PackageConsumers --folder --exclude tests/PackageConsumers/node_modules --verify-no-changes
 pwsh -NoProfile -File tests/VerifyConventions.Tests.ps1
 pwsh -NoProfile -File tests/VerifyConventions.ps1
-dotnet build FeralBool.BlazorQuery.slnx -c Release --no-restore -warnaserror -m:1
-dotnet test FeralBool.BlazorQuery.slnx -c Release --no-build -m:1
+dotnet build BlazorQueries.slnx -c Release --no-restore -warnaserror -m:1
+dotnet test BlazorQueries.slnx -c Release --no-build -m:1
 dotnet run --project samples/ClientProbe -c Release --no-build
 ```
 

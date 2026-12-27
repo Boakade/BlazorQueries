@@ -10,11 +10,11 @@ public static class Registration
     {
         if (useDefaultFreshness)
         {
-            services.AddBlazorQuery();
+            services.AddBlazorQueries();
         }
         else
         {
-            services.AddBlazorQuery(options => options.StaleTime = TimeSpan.FromMinutes(1));
+            services.AddBlazorQueries(options => options.StaleTime = TimeSpan.FromMinutes(1));
         }
 
         services.AddScoped<DirectoryPages.UserApi>();

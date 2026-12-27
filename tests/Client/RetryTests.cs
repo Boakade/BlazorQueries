@@ -1,4 +1,4 @@
-namespace FeralBool.BlazorQuery.Client.Tests;
+namespace BlazorQueries.Client.Tests;
 
 public class RetryTests
 {

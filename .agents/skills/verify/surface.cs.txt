@@ -3,7 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace FeralBool.BlazorQuery;
+namespace BlazorQueries;
 
 public abstract class QueryTarget
 {
@@ -27,7 +27,7 @@ public sealed class QueryGroup : QueryTarget
     public QueryGroup(string name) => throw new NotSupportedException();
 }
 
-public static class BlazorQueryServiceCollectionExtensions
+public static class BlazorQueriesServiceCollectionExtensions
 {
     /* registration */
 }

@@ -1,4 +1,4 @@
-using FeralBool.BlazorQuery;
+using BlazorQueries;
 using Microsoft.AspNetCore.Components;
 
 namespace Shared.DirectoryPages;
