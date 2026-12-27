@@ -5,7 +5,7 @@ internal sealed partial class QueryClient
     private sealed class FetchWaiter<T>(bool prefetch, Func<CancellationToken, Task<T>>? queryFn)
     {
         internal readonly TaskCompletionSource<T> Source = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal readonly Func<CancellationToken, Task<T>>? QueryFn = queryFn;
+        internal Func<CancellationToken, Task<T>>? QueryFn = queryFn;
         internal CancellationTokenRegistration Registration;
 
         internal void Complete(T? value, Exception? error)
@@ -302,6 +302,13 @@ internal sealed partial class QueryClient
             {
                 currentFetch.WaiterQueryFn = null;
                 currentFetch.SharedQueryFn = null;
+                if (currentFetch.Cancelable != null)
+                {
+                    foreach (var waiter in currentFetch.Cancelable)
+                    {
+                        waiter.QueryFn = null;
+                    }
+                }
             }
         }
         return queryFn(token);
