@@ -53,6 +53,16 @@ public abstract class QueryComponentBase : RenderBoundary, IDisposable
         return new(_client, execute, MutationOptions<TInput>.Configure(configure));
     }
 
+    /// <summary>Creates a reusable write handle that stores the service response at a key selected from the submitted input.</summary>
+    protected MutationResult<TInput, TResult> UseMutationWithCacheUpdate<TInput, TResult>(
+        Func<TInput, CancellationToken, Task<TResult>> execute, Func<TInput, QueryKey<TResult>> resultKey,
+        Action<MutationOptions<TInput>>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(execute);
+        ArgumentNullException.ThrowIfNull(resultKey);
+        return new(_client, execute, MutationOptions<TInput>.Configure(configure), resultKey);
+    }
+
     /// <summary>Razor overrides this slot inside the render boundary.</summary>
     protected new virtual void BuildRenderTree(RenderTreeBuilder builder)
     {

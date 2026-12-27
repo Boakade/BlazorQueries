@@ -4,6 +4,7 @@ namespace FeralBool.BlazorQuery;
 public sealed class MutationOptions<TInput>
 {
     private readonly HashSet<QueryTarget> _targets = [];
+    private readonly List<Func<TInput, QueryTarget>> _selectors = [];
 
     private MutationOptions()
     {
@@ -17,16 +18,40 @@ public sealed class MutationOptions<TInput>
         return this;
     }
 
-    internal static QueryTarget[] Configure(Action<MutationOptions<TInput>>? configure)
+    /// <summary>Resolve an invalidation target from the submitted input before calling the service.</summary>
+    public MutationOptions<TInput> InvalidateFor(Func<TInput, QueryTarget> selectTarget)
+    {
+        ArgumentNullException.ThrowIfNull(selectTarget);
+        _selectors.Add(selectTarget);
+        return this;
+    }
+
+    internal static Func<TInput, QueryTarget[]> Configure(Action<MutationOptions<TInput>>? configure)
     {
         if (configure is null)
         {
-            return [];
+            return static _ => [];
         }
 
         var options = new MutationOptions<TInput>();
         configure(options);
-        var targets = options._targets;
-        return [.. targets.Where(target => target is QueryGroup || !targets.Contains(new QueryGroup(target.Name)))];
+        var fixedTargets = Normalize(options._targets);
+        var selectors = options._selectors.ToArray();
+        return selectors.Length == 0 ? _ => fixedTargets : SelectTargets;
+
+        QueryTarget[] SelectTargets(TInput input)
+        {
+            var targets = new HashSet<QueryTarget>(fixedTargets);
+            foreach (var selectTarget in selectors)
+            {
+                var target = selectTarget(input);
+                ArgumentNullException.ThrowIfNull(target);
+                targets.Add(target);
+            }
+            return Normalize(targets);
+        }
     }
+
+    private static QueryTarget[] Normalize(HashSet<QueryTarget> targets) =>
+        [.. targets.Where(target => target is QueryGroup || !targets.Contains(new QueryGroup(target.Name)))];
 }

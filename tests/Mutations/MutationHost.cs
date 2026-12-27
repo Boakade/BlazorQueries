@@ -11,6 +11,10 @@ internal sealed class Form : QueryComponentBase
     public MutationResult<int, string> Rename(Func<int, CancellationToken, Task<string>> execute,
         Action<MutationOptions<int>>? configure = null) => UseMutation<int, string>(execute, configure);
 
+    public MutationResult<int, string> RenameAndStore(Func<int, CancellationToken, Task<string>> execute,
+        Func<int, QueryKey<string>> resultKey, Action<MutationOptions<int>>? configure = null) =>
+        UseMutationWithCacheUpdate(execute, resultKey, configure);
+
     public MutationResult<int> Remove(Func<int, CancellationToken, Task> execute,
         Action<MutationOptions<int>>? configure = null) => UseMutation<int>(execute, configure);
 }
@@ -35,13 +39,15 @@ internal sealed class MutationHost(IServiceProvider services) : Renderer(service
     public override Dispatcher Dispatcher { get; } = Dispatcher.CreateDefault();
     public IQueryClient Client { get; } = services.GetRequiredService<IQueryClient>();
 
-    public static async Task RunAsync(Func<MutationHost, Form, Task> scenario, int retries = 0)
+    public static async Task RunAsync(Func<MutationHost, Form, Task> scenario, int retries = 0,
+        TimeSpan? gcTime = null)
     {
         var services = new ServiceCollection();
         services.AddBlazorQuery(options =>
         {
             options.StaleTime = TimeSpan.FromHours(1);
             options.RetryCount = retries;
+            options.GcTime = gcTime ?? options.GcTime;
         });
         await using var provider = services.BuildServiceProvider();
         await using var host = new MutationHost(provider);

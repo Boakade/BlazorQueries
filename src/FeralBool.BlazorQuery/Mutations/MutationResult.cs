@@ -5,16 +5,18 @@ public sealed class MutationResult<TInput, TResult>
 {
     private readonly QueryClient _client;
     private readonly Func<TInput, CancellationToken, Task<TResult>> _execute;
-    private readonly QueryTarget[] _targets;
+    private readonly Func<TInput, QueryTarget[]> _selectTargets;
+    private readonly Func<TInput, QueryKey<TResult>>? _resultKey;
     private int _pending;
     private Exception? _error;
 
     internal MutationResult(QueryClient client, Func<TInput, CancellationToken, Task<TResult>> execute,
-        QueryTarget[] targets)
+        Func<TInput, QueryTarget[]> selectTargets, Func<TInput, QueryKey<TResult>>? resultKey = null)
     {
         _client = client;
         _execute = execute;
-        _targets = targets;
+        _selectTargets = selectTargets;
+        _resultKey = resultKey;
     }
 
     /// <summary>True during submission and the resulting refreshes.</summary>
@@ -23,7 +25,7 @@ public sealed class MutationResult<TInput, TResult>
     /// <summary>The last write failure. A new submission clears it.</summary>
     public Exception? Error => Volatile.Read(ref _error);
 
-    /// <summary>Whether the last write failed.</summary>
+    /// <summary>True for a failed write. A failed query refresh leaves this flag false.</summary>
     public bool IsError => Error != null;
 
     /// <summary>Submit once and await active refreshes. Returns the service result even if a refresh fails.</summary>
@@ -41,10 +43,33 @@ public sealed class MutationResult<TInput, TResult>
             cancellationToken.ThrowIfCancellationRequested();
             using var cancellation = _client.BeginWrite(cancellationToken, out var session);
             var token = cancellation.Token;
-            _client.CheckWrite(session, token);
+            var key = _resultKey?.Invoke(input);
+            if (_resultKey != null)
+            {
+                ArgumentNullException.ThrowIfNull(key);
+            }
+            var targets = _selectTargets(input);
+            return await SubmitAsync(input, key, targets, session, token);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+        finally
+        {
+            Volatile.Write(ref _pending, 0);
+        }
+    }
 
-            TResult result;
-            Task<TResult>? request = null;
+    private async Task<TResult> SubmitAsync(TInput input, QueryKey<TResult>? key, QueryTarget[] targets,
+        long session, CancellationToken token)
+    {
+        var order = _client.RegisterWrite(key, session, token);
+        Task<TResult>? request = null;
+        TResult result;
+        Task refresh;
+        try
+        {
             try
             {
                 request = _execute(input, token);
@@ -52,33 +77,37 @@ public sealed class MutationResult<TInput, TResult>
             }
             catch (Exception failure)
             {
-                if (token.IsCancellationRequested)
-                {
-                    if (request != null)
-                    {
-                        _ = ObserveCompletionAsync(request);
-                    }
-
-                    _ = _client.InvalidateTargetsAsync(_targets, session);
-                    cancellationToken.ThrowIfCancellationRequested();
-                    token.ThrowIfCancellationRequested();
-                }
-                else
-                {
-                    _client.CheckWrite(session, CancellationToken.None);
-                    Volatile.Write(ref _error, failure);
-                }
+                _client.CheckWrite(session, token);
+                Volatile.Write(ref _error, failure);
                 throw;
             }
 
-            await _client.InvalidateTargetsAsync(_targets, session).WaitAsync(token);
-            _client.CheckWrite(session, token);
-            return result;
+            refresh = _client.ApplyWriteAsync(key, result, targets, order, session, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            if (request != null)
+            {
+                _ = ObserveCompletionAsync(request);
+            }
+
+            if (key != null && !QueryClient.IsTargeted(targets, key))
+            {
+                targets = [.. targets, key];
+            }
+            _ = _client.InvalidateTargetsAsync(targets, session);
+            throw;
         }
         finally
         {
-            Volatile.Write(ref _pending, 0);
+            if (key != null)
+            {
+                _client.EndResultWrite(key, session);
+            }
         }
+        await refresh.WaitAsync(token);
+        _client.CheckWrite(session, token);
+        return result;
     }
 
     private static async Task ObserveCompletionAsync(Task request) =>
@@ -90,9 +119,10 @@ public sealed class MutationResult<TInput>
 {
     private readonly MutationResult<TInput, bool> _mutation;
 
-    internal MutationResult(QueryClient client, Func<TInput, CancellationToken, Task> execute, QueryTarget[] targets)
+    internal MutationResult(QueryClient client, Func<TInput, CancellationToken, Task> execute,
+        Func<TInput, QueryTarget[]> selectTargets)
     {
-        _mutation = new(client, (input, token) => AwaitWriteAsync(execute(input, token)), targets);
+        _mutation = new(client, (input, token) => AwaitWriteAsync(execute(input, token)), selectTargets);
     }
 
     /// <summary>True during submission and the resulting refreshes.</summary>
@@ -101,7 +131,7 @@ public sealed class MutationResult<TInput>
     /// <summary>The last write failure. A new submission clears it.</summary>
     public Exception? Error => _mutation.Error;
 
-    /// <summary>Whether the last write failed.</summary>
+    /// <summary>True for a failed write. A failed query refresh leaves this flag false.</summary>
     public bool IsError => _mutation.IsError;
 
     /// <summary>Submit once and await active refreshes. Refresh errors belong to their queries.</summary>

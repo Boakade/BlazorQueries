@@ -36,14 +36,23 @@ internal sealed partial class QueryClient(QuerySettings settings, TimeProvider c
         lock (_gate)
         {
             ThrowIfDisposed();
-            var entry = GetOrCreate(key);
-            entry.Store(value, clock);
-            entry.Stop(callbacks, value);
-            RecordChange(entry, callbacks);
-            entry.SettledRevision = entry.Revision;
-            ApplyRetentionIfUnused(entry);
+            StoreData(key, value, callbacks);
+            if (_pendingResultWrites.TryGetValue(key, out var pending))
+            {
+                pending.LastApplied = ++_writeOrder;
+            }
         }
         DispatchCallbacks(callbacks);
+    }
+
+    private void StoreData<T>(QueryKey<T> key, T value, List<Action> callbacks)
+    {
+        var entry = GetOrCreate(key);
+        entry.Store(value, clock);
+        entry.Stop(callbacks, value);
+        RecordChange(entry, callbacks);
+        entry.SettledRevision = entry.Revision;
+        ApplyRetentionIfUnused(entry);
     }
 
     public Task InvalidateAsync(QueryTarget target, CancellationToken cancellationToken = default)
@@ -65,7 +74,7 @@ internal sealed partial class QueryClient(QuerySettings settings, TimeProvider c
         }
 
         List<Action> callbacks = [];
-        List<Task> refreshes = [];
+        Task refresh;
         lock (_gate)
         {
             if (expectedSession.HasValue && _session != expectedSession)
@@ -74,30 +83,37 @@ internal sealed partial class QueryClient(QuerySettings settings, TimeProvider c
             }
 
             ThrowIfDisposed();
-            foreach (var target in targets)
-            {
-                if (target is QueryGroup)
-                {
-                    foreach (var entry in _entries.Values)
-                    {
-                        if (entry.Key.Name == target.Name)
-                        {
-                            MarkStale(entry);
-                        }
-                    }
-                }
-                else if (_entries.TryGetValue(target, out var entry))
-                {
-                    MarkStale(entry);
-                }
-            }
+            refresh = MarkTargetsStale(targets, null, callbacks);
         }
         DispatchCallbacks(callbacks);
+        return refresh;
+    }
+
+    private Task MarkTargetsStale(ReadOnlySpan<QueryTarget> targets, QueryTarget? exclude, List<Action> callbacks)
+    {
+        List<Task> refreshes = [];
+        foreach (var target in targets)
+        {
+            if (target is QueryGroup)
+            {
+                foreach (var entry in _entries.Values)
+                {
+                    if (entry.Key.Name == target.Name)
+                    {
+                        MarkStale(entry);
+                    }
+                }
+            }
+            else if (_entries.TryGetValue(target, out var entry))
+            {
+                MarkStale(entry);
+            }
+        }
         return Task.WhenAll(refreshes);
 
         void MarkStale(QueryEntry entry)
         {
-            if (entry.Dormant)
+            if (entry.Key == exclude || entry.Dormant)
             {
                 return;
             }
@@ -127,12 +143,7 @@ internal sealed partial class QueryClient(QuerySettings settings, TimeProvider c
     {
         lock (_gate)
         {
-            if (_session != expectedSession)
-            {
-                throw new OperationCanceledException();
-            }
-
-            token.ThrowIfCancellationRequested();
+            CheckWriteUnderLock(expectedSession, token);
         }
     }
 
@@ -153,6 +164,7 @@ internal sealed partial class QueryClient(QuerySettings settings, TimeProvider c
             ThrowIfDisposed();
             _disposed = disposing;
             _session++;
+            _pendingResultWrites.Clear();
             if (_sessionWrites is { } writes)
             {
                 _sessionWrites = null;
