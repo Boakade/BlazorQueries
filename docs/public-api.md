@@ -1,6 +1,6 @@
 # FeralBool.BlazorQuery API reference
 
-The `FeralBool.BlazorQuery` namespace contains the public API for the local `0.1.0` package. Signature blocks omit method bodies. Examples use the [directory models and service](blazor-examples.md#shared-application-types).
+The `FeralBool.BlazorQuery` namespace contains the public API for version `0.1.0`. Signature blocks omit method bodies. Examples use the [directory models and service](blazor-examples.md#shared-application-types).
 
 | Goal | API |
 | --- | --- |
