@@ -41,15 +41,25 @@ public sealed class MutationResult<TInput, TResult>
         {
             Volatile.Write(ref _error, null);
             cancellationToken.ThrowIfCancellationRequested();
-            using var cancellation = _client.BeginWrite(cancellationToken, out var session);
-            var token = cancellation.Token;
-            var key = _resultKey?.Invoke(input);
-            if (_resultKey != null)
+            using var cancellation = _client.BeginWrite(_resultKey != null, out var session, out var order,
+                cancellationToken);
+            try
             {
-                ArgumentNullException.ThrowIfNull(key);
+                var key = _resultKey?.Invoke(input);
+                if (_resultKey != null)
+                {
+                    ArgumentNullException.ThrowIfNull(key);
+                }
+                var targets = _selectTargets(input);
+                return await SubmitAsync(input, key, targets, order, session, cancellation.Token);
             }
-            var targets = _selectTargets(input);
-            return await SubmitAsync(input, key, targets, session, token);
+            finally
+            {
+                if (_resultKey != null)
+                {
+                    _client.EndResultWrite(order);
+                }
+            }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -62,9 +72,9 @@ public sealed class MutationResult<TInput, TResult>
     }
 
     private async Task<TResult> SubmitAsync(TInput input, QueryKey<TResult>? key, QueryTarget[] targets,
-        long session, CancellationToken token)
+        long order, long session, CancellationToken token)
     {
-        var order = _client.RegisterWrite(key, session, token);
+        _client.SelectWriteKey(key, order, session, token);
         Task<TResult>? request = null;
         TResult result;
         Task refresh;
@@ -97,13 +107,6 @@ public sealed class MutationResult<TInput, TResult>
             }
             _ = _client.InvalidateTargetsAsync(targets, session);
             throw;
-        }
-        finally
-        {
-            if (key != null)
-            {
-                _client.EndResultWrite(key, session);
-            }
         }
         await refresh.WaitAsync(token);
         _client.CheckWrite(session, token);

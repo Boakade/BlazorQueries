@@ -37,10 +37,7 @@ internal sealed partial class QueryClient(QuerySettings settings, TimeProvider c
         {
             ThrowIfDisposed();
             StoreData(key, value, callbacks);
-            if (_pendingResultWrites.TryGetValue(key, out var pending))
-            {
-                pending.LastApplied = ++_writeOrder;
-            }
+            SupersedeOlderResults(key, ++_writeOrder);
         }
         DispatchCallbacks(callbacks);
     }
@@ -125,17 +122,6 @@ internal sealed partial class QueryClient(QuerySettings settings, TimeProvider c
             }
 
             RecordChange(entry, callbacks);
-        }
-    }
-
-    internal CancellationTokenSource BeginWrite(CancellationToken caller, out long originatingSession)
-    {
-        lock (_gate)
-        {
-            ThrowIfDisposed();
-            originatingSession = _session;
-            _sessionWrites ??= new();
-            return CancellationTokenSource.CreateLinkedTokenSource(_sessionWrites.Token, caller);
         }
     }
 

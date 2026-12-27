@@ -2,24 +2,42 @@ namespace FeralBool.BlazorQuery;
 
 internal sealed partial class QueryClient
 {
-    private readonly Dictionary<QueryTarget, PendingResultWrites> _pendingResultWrites = [];
+    private readonly Dictionary<long, PendingResultWrite> _pendingResultWrites = [];
     private long _writeOrder;
 
-    internal long RegisterWrite(QueryTarget? key, long session, CancellationToken token)
+    internal CancellationTokenSource BeginWrite(bool hasResultKey, out long session, out long order,
+        CancellationToken caller)
+    {
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            session = _session;
+            order = ++_writeOrder;
+            _sessionWrites ??= new();
+            var cancellation = CancellationTokenSource.CreateLinkedTokenSource(_sessionWrites.Token, caller);
+            if (hasResultKey)
+            {
+                _pendingResultWrites.Add(order, new());
+            }
+            return cancellation;
+        }
+    }
+
+    internal void SelectWriteKey(QueryTarget? key, long order, long session, CancellationToken token)
     {
         lock (_gate)
         {
             CheckWriteUnderLock(session, token);
             if (key != null)
             {
-                if (!_pendingResultWrites.TryGetValue(key, out var pending))
+                var pending = _pendingResultWrites[order];
+                pending.Key = key;
+                if (pending.NewerTargets is { } targets && IsTargeted(targets, key))
                 {
-                    pending = new();
-                    _pendingResultWrites.Add(key, pending);
+                    _pendingResultWrites.Remove(order);
                 }
-                pending.Count++;
+                pending.NewerTargets = null;
             }
-            return ++_writeOrder;
         }
     }
 
@@ -31,34 +49,56 @@ internal sealed partial class QueryClient
         lock (_gate)
         {
             CheckWriteUnderLock(session, token);
-            if (key != null)
+            if (key != null && _pendingResultWrites.Remove(order))
             {
-                var pending = _pendingResultWrites[key];
-                if (order > pending.LastApplied)
-                {
-                    StoreData(key, value, callbacks);
-                    pending.LastApplied = order;
-                }
+                StoreData(key, value, callbacks);
+                SupersedeOlderResults(key, order);
             }
 
-            foreach (var (otherKey, writes) in _pendingResultWrites)
+            foreach (var target in targets)
             {
-                if (order > writes.LastApplied && IsTargeted(targets, otherKey))
-                {
-                    writes.LastApplied = order;
-                }
+                SupersedeOlderResults(target, order);
             }
             refresh = MarkTargetsStaleAsync(targets, key, callbacks);
         }
-        DispatchCallbacks(callbacks);
+        try
+        {
+            DispatchCallbacks(callbacks);
+        }
+        catch (AggregateException failure)
+        {
+            return Task.WhenAll(Task.FromException(failure), refresh);
+        }
         return refresh;
     }
 
-    internal static bool IsTargeted(QueryTarget[] targets, QueryTarget key)
+    private void SupersedeOlderResults(QueryTarget target, long order)
+    {
+        foreach (var (older, pending) in _pendingResultWrites)
+        {
+            if (older >= order)
+            {
+                continue;
+            }
+            if (pending.Key == null)
+            {
+                (pending.NewerTargets ??= []).Add(target);
+            }
+            else if (Matches(target, pending.Key))
+            {
+                _pendingResultWrites.Remove(older);
+            }
+        }
+    }
+
+    private static bool Matches(QueryTarget target, QueryTarget key) =>
+        target == key || target is QueryGroup && target.Name == key.Name;
+
+    internal static bool IsTargeted(IEnumerable<QueryTarget> targets, QueryTarget key)
     {
         foreach (var target in targets)
         {
-            if (target == key || target is QueryGroup && target.Name == key.Name)
+            if (Matches(target, key))
             {
                 return true;
             }
@@ -66,14 +106,11 @@ internal sealed partial class QueryClient
         return false;
     }
 
-    internal void EndResultWrite(QueryTarget key, long session)
+    internal void EndResultWrite(long order)
     {
         lock (_gate)
         {
-            if (_session == session && --_pendingResultWrites[key].Count == 0)
-            {
-                _pendingResultWrites.Remove(key);
-            }
+            _pendingResultWrites.Remove(order);
         }
     }
 
@@ -87,9 +124,9 @@ internal sealed partial class QueryClient
         token.ThrowIfCancellationRequested();
     }
 
-    private sealed class PendingResultWrites
+    private sealed class PendingResultWrite
     {
-        internal int Count;
-        internal long LastApplied;
+        internal QueryTarget? Key;
+        internal HashSet<QueryTarget>? NewerTargets;
     }
 }

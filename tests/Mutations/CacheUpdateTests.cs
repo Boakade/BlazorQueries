@@ -394,6 +394,30 @@ public sealed class CacheUpdateTests
             Assert.Equal("newer", host.Client.GetData(First));
         });
 
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public Task An_invalidation_during_selection_supersedes_only_matching_results(bool matches, bool group) =>
+        MutationHost.RunAsync(async (host, form) =>
+        {
+            host.Client.SetData(First, "before");
+            QueryTarget target = group ? Users : First;
+            var invalidate = form.Remove((_, _) => Task.CompletedTask,
+                options => options.Invalidate(matches ? target : Second));
+            var invalidation = Task.CompletedTask;
+            var save = form.RenameAndStore((_, _) => Task.FromResult("saved"), _ =>
+            {
+                invalidation = invalidate.ExecuteAsync(42);
+                return First;
+            });
+
+            Assert.Equal("saved", await save.ExecuteAsync(42));
+            await invalidation;
+            var value = await host.Client.FetchAsync(First, _ => Task.FromResult("refreshed"));
+            Assert.Equal(matches ? "refreshed" : "saved", value);
+        });
+
     [Fact]
     public Task A_callback_failure_keeps_the_handle_pending_until_the_active_list_refresh_finishes() =>
         MutationHost.RunAsync(async (host, form) =>
