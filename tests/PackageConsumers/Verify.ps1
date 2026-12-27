@@ -1,4 +1,6 @@
 #requires -Version 7.4
+param([switch]$IncludeBaseline)
+
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
@@ -72,6 +74,15 @@ try {
     & "$PSScriptRoot/Examples.ps1" -Root $root -Work "$run/examples" -Version $version -Config $config
     if ((Get-FileHash "$env:NUGET_PACKAGES/feralbool.blazorquery/$version/$($name.ToLowerInvariant())").Hash -ne $hash) {
         throw 'Examples restored different bytes'
+    }
+    if ($IncludeBaseline) {
+        git archive --format=zip -o "$run/baseline.zip" v0.1.0 README.md docs
+        Expand-Archive -LiteralPath "$run/baseline.zip" -DestinationPath "$run/baseline"
+        $env:NUGET_PACKAGES = "$run/packages/legacy"
+        & "$PSScriptRoot/Examples.ps1" -Root "$run/baseline" -Work "$run/legacy" -Version $version -Config $config -Baseline
+        if ((Get-FileHash "$env:NUGET_PACKAGES/feralbool.blazorquery/$version/$($name.ToLowerInvariant())").Hash -ne $hash) {
+            throw 'The v0.1.0 examples restored different bytes'
+        }
     }
     node "$PSScriptRoot/browser.mjs" $run
     Write-Host "PASS $name SHA256 $hash"

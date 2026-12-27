@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Root,
     [Parameter(Mandatory)][string]$Work,
     [Parameter(Mandatory)][string]$Version,
-    [Parameter(Mandatory)][string]$Config
+    [Parameter(Mandatory)][string]$Config,
+    [switch]$Baseline
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -116,7 +117,9 @@ static class Read
 }
 
 Build-Examples "$Work/Proposal" $proposal
-$book['Preview.razor'] = @(Read-Blocks "$Root/docs/preview-api-review.md" 1)[0]
+if (!$Baseline) {
+    $book['Preview.razor'] = @(Read-Blocks "$Root/docs/preview-api-review.md" 1)[0]
+}
 Build-Examples "$Work/Book" $book
 
 $api = Read-Blocks "$Root/docs/public-api.md" 12
@@ -129,7 +132,8 @@ Build-Examples "$Work/Contract" @{
     'UserQueries.cs' = "using FeralBool.BlazorQuery;`nnamespace DirectoryApp;`n$($api[7])"
     'Read.cs' = $api[10]
 }
-$readme = Read-Blocks "$env:NUGET_PACKAGES/feralbool.blazorquery/$Version/README.md" 3
+$readmePath = $Baseline ? "$Root/README.md" : "$env:NUGET_PACKAGES/feralbool.blazorquery/$Version/README.md"
+$readme = Read-Blocks $readmePath 3
 $todos = Read-Examples 'todos.md' @{
     'Create the HTTP service' = 'TodoService.cs'
     'Register the service' = 'Program.cs'
@@ -143,6 +147,10 @@ Build-Examples "$Work/Readme" @{
 }
 $todos['_Imports.razor'] = $readme[1]
 Build-Examples "$Work/Todos" $todos
+if ($Baseline) {
+    Write-Output 'Compiled the original v0.1.0 examples against the candidate.'
+    return
+}
 
 @'
 using FeralBool.BlazorQuery;

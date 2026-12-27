@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -45,4 +46,4 @@ jobs:
       - name: Install the package test driver
         run: npm ci --prefix tests/PackageConsumers --ignore-scripts
       - name: Pack locally and test fresh consumers
-        run: pwsh -NoProfile -File tests/PackageConsumers/Verify.ps1
+        run: pwsh -NoProfile -File tests/PackageConsumers/Verify.ps1 -IncludeBaseline

@@ -286,7 +286,7 @@ A stale value can remain in the cache. The retention period starts after the las
 
 ### Concurrent operations
 
-Concurrent reads for an equal key share a request. The first caller supplies the initial function. A retry can use a remaining subscriber's current function.
+Concurrent reads for an equal key share a request. A caller joins a pending refresh even when the cached value is fresh under its own settings. The first caller supplies the initial function. If that caller cancels during backoff, a retry uses a remaining caller's function or a current subscriber's function.
 
 Invalidations during a pending read mark its response stale. The response can satisfy the original callers. If the key stays active, the client combines those invalidations into one follow-up read. If the last subscriber leaves first, the key stays stale without that extra request.
 

@@ -6,10 +6,12 @@ Run these commands from the repository root with the .NET 10 SDK, PowerShell 7.4
 dotnet build FeralBool.BlazorQuery.slnx -c Release -warnaserror -m:1
 dotnet test FeralBool.BlazorQuery.slnx -c Release --no-build -m:1
 npm ci --prefix tests/PackageConsumers --ignore-scripts
-pwsh -NoProfile -File tests/PackageConsumers/Verify.ps1
+pwsh -NoProfile -File tests/PackageConsumers/Verify.ps1 -IncludeBaseline
 ```
 
 The [CI workflow](../../.github/workflows/verify.yml) also drives the [Directory sample](../../samples/Directory/README.md) to cover renderer diagnostics, disconnects and HTTP writes. The workflow has no package upload or publication step.
+
+`-IncludeBaseline` requires the local `v0.1.0` tag. It extracts only the original README and guides, compiles their examples against the candidate in a separate package cache and checks the restored hash. Omit the switch for a current-only run in a shallow checkout. CI runs both sets.
 
 ## What a pass means
 
