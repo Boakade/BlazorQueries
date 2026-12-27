@@ -9,6 +9,36 @@ public class CacheTests
     private static readonly QueryKey<int> Count = new("unread");
     private static readonly TimeSpan Minute = TimeSpan.FromMinutes(1);
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task The_last_attempt_releases_the_callers_fetch_delegate_while_the_service_is_pending(bool cancelable)
+    {
+        using var scope = new ClientScope();
+        using var caller = new CancellationTokenSource();
+        var service = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var (owner, read) = StartRead(scope.Client, service.Task, cancelable ? caller.Token : CancellationToken.None);
+
+        GC.Collect();
+        Assert.False(owner.IsAlive);
+        Assert.False(read.IsCompleted);
+        service.SetResult(42);
+        Assert.Equal(42, await read);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (WeakReference Owner, Task<int> Read) StartRead(IQueryClient client, Task<int> service,
+        CancellationToken token)
+    {
+        var owner = new Reader(service);
+        return (new WeakReference(owner), client.FetchAsync(Count, owner.FetchAsync, token));
+    }
+
+    private sealed class Reader(Task<int> service)
+    {
+        public Task<int> FetchAsync(CancellationToken token) => service;
+    }
+
     [Fact]
     public void Idle_entries_release_their_values_without_another_lookup()
     {
