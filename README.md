@@ -2,7 +2,7 @@
 
 # FeralBool.BlazorQuery
 
-FeralBool.BlazorQuery shares requests across Blazor components, caches results and refreshes affected queries after a write. It is an independent community project inspired by [TanStack Query](https://tanstack.com/query).
+FeralBool.BlazorQuery shares requests across Blazor components, caches results and refreshes affected queries after a write. Essentially [TanStack Query](https://tanstack.com/query) for Blazor.
 
 ## Documentation
 
