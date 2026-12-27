@@ -1,6 +1,6 @@
-![FeralBool.BlazorQuery icon](https://raw.githubusercontent.com/FeralBool/BlazorQuery/0.1.0/src/FeralBool.BlazorQuery/icon.png)
-
 # FeralBool.BlazorQuery
+
+[![NuGet](https://img.shields.io/nuget/v/FeralBool.BlazorQuery.svg)](https://www.nuget.org/packages/FeralBool.BlazorQuery)
 
 FeralBool.BlazorQuery shares requests across Blazor components, caches results and refreshes affected queries after a write. Essentially [TanStack Query](https://tanstack.com/query) for Blazor.
 
