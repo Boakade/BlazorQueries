@@ -57,7 +57,7 @@ export async function exerciseMutations({ host, page, click, wait, evidence }) {
     await wait('h1', 'Ada Byron');
     await button('Refresh').waitFor();
     assert.equal(await name.inputValue(), 'Ada Byron');
-    await check('rename-reopened', { profile: 1 });
+    await check('rename-reopened', {});
 
     await click('Pause writes');
     await button('Resume writes').waitFor();
@@ -65,7 +65,7 @@ export async function exerciseMutations({ host, page, click, wait, evidence }) {
     await click('Save');
     await click('Cancel wait');
     await page.getByText('Stopped waiting.', { exact: false }).waitFor();
-    await wait('#profile-calls', 3);
+    await wait('#profile-calls', 2);
     await button('Refresh').waitFor();
     assert(await name.isEnabled());
     assert.equal(await name.inputValue(), 'Temporary draft');
@@ -87,11 +87,14 @@ export async function exerciseMutations({ host, page, click, wait, evidence }) {
     await name.fill('Ada King');
     await click('Save');
     await page.getByText('Saved as Ada King.').waitFor();
-    await wait('h1', 'Ada Byron');
+    await wait('h1', 'Ada King');
+    await check('rename-from-response', { rename: 1 });
+    await click('Refresh');
     await wait('[role=alert]', 'Refresh failed. Showing the last saved profile.');
+    await wait('h1', 'Ada King');
     assert.equal(await name.inputValue(), 'Ada King');
     await button('Save', true).waitFor();
-    await check('rename-refresh-failed', { rename: 1, profile: 1 });
+    await check('rename-refresh-failed', { profile: 1 });
     await page.locator('form').evaluate(form => form.requestSubmit());
 
     await click('Pause writes');
@@ -109,10 +112,13 @@ export async function exerciseMutations({ host, page, click, wait, evidence }) {
     await failures.check();
     await click('Resume writes');
     await page.getByText('Saved as Ada Augusta.').waitFor();
-    await wait('[role=alert]', 'Refresh failed. Showing the last saved profile.');
+    await wait('h1', 'Ada Augusta');
     assert.equal(await name.inputValue(), 'Ada Augusta');
     await button('Save', true).waitFor();
-    await check('rename-after-intervening-refresh', { rename: 1, profile: 1 });
+    await check('rename-after-intervening-refresh', { rename: 1 });
+    await click('Refresh');
+    await wait('[role=alert]', 'Refresh failed. Showing the last saved profile.');
+    await check('rename-manual-refresh-failed', { profile: 1 });
 
     await name.fill('Newer draft');
     await failures.uncheck();

@@ -1,0 +1,75 @@
+@page "/profiles"
+@page "/profiles/{Id:int}"
+
+@{
+    var list = UseQuery(ListKey, LoadListAsync);
+}
+@if (RendererInfo.IsInteractive)
+{
+    <a href="/profiles/42" @onpointerenter="WarmAsync" @onfocus="WarmAsync">User 42</a>
+    <a href="/profiles/43">User 43</a>
+}
+@if (Id is int id)
+{
+    var profile = UseQuery(Profile(id));
+    <p id="profile">@profile.Data</p>
+    <button @onclick="() => ReadAsync(id, null)">Read once</button>
+    <button @onclick="() => ReadAsync(id, TimeSpan.Zero)">Read now</button>
+    <button disabled="@Save.IsPending" @onclick="() => SaveAsync(id)">Rename</button>
+}
+<button disabled="@(!Save.IsPending)" @onclick="() => _reply.SetResult()">Complete rename</button>
+<output id="saving">@(Save.IsPending ? "pending" : _message)</output>
+<output id="warm">@_warm</output>
+<output id="once">@_once</output>
+<output id="reads">@string.Join(",", _reads)</output>
+<output id="list">@(list.IsError ? "refresh failed" : list.Data)</output>
+<output id="list-reads">@_listReads</output>
+
+@code
+{
+    [Parameter] public int? Id { get; set; }
+
+    private static readonly QueryKey<string> ListKey = new("profiles");
+    private readonly List<int> _reads = [];
+    private readonly TaskCompletionSource _reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _warm, _listReads;
+    private string? _message, _once;
+
+    private static QueryKey<int, string> ById(int id) => new("profiles", id);
+
+    private QueryOptions<string> Profile(int id) =>
+        QueryOptions.Create(ById(id), LoadAsync, TimeSpan.FromMinutes(1));
+
+    private Task<string> LoadAsync(int id, CancellationToken token)
+    {
+        _reads.Add(id);
+        return Task.FromResult($"User {id}");
+    }
+
+    private Task<string> LoadListAsync(CancellationToken token) =>
+        ++_listReads == 1 ? Task.FromResult("loaded") : throw new HttpRequestException();
+
+    private async Task WarmAsync()
+    {
+        await QueryClient.PrefetchAsync(Profile(42));
+        _warm++;
+    }
+
+    private async Task ReadAsync(int id, TimeSpan? staleTime) =>
+        _once = await QueryClient.FetchAsync(Profile(id), staleTime);
+
+    private MutationResult<int, string> Save => field ??= UseMutationWithCacheUpdate<int, string>(
+        RenameAsync, ById, options => options.InvalidateFor(ById).Invalidate(ListKey));
+
+    private async Task<string> RenameAsync(int id, CancellationToken token)
+    {
+        await _reply.Task.WaitAsync(token);
+        return $"Renamed {id}";
+    }
+
+    private async Task SaveAsync(int id)
+    {
+        await Save.ExecuteAsync(id);
+        _message = "saved";
+    }
+}

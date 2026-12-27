@@ -1,6 +1,6 @@
 # FeralBool.BlazorQuery API reference
 
-The `FeralBool.BlazorQuery` namespace contains the public API for version `0.1.0`. Signature blocks omit method bodies. Examples use the [directory models and service](blazor-examples.md#shared-application-types).
+The `FeralBool.BlazorQuery` namespace contains the public API for version `1.0.0-preview.1`. Signature blocks omit method bodies. Examples use the [directory models and service](blazor-examples.md#shared-application-types).
 
 | Goal | API |
 | --- | --- |
@@ -175,6 +175,10 @@ A group matches the exact name across types and arguments. It can target invalid
 ```csharp
 IQueryClient QueryClient { get; }
 
+QueryResult<T> UseQuery<T>(QueryOptions<T> query)
+
+QueryResult<T> UseQuery<T>(QueryOptions<T> query, QueryOptions? options)
+
 QueryResult<T> UseQuery<T>(
 	QueryKey<T> key,
 	Func<CancellationToken, Task<T>> fetch,
@@ -188,7 +192,7 @@ QueryResult<T> UseQuery<TArg, T>(
 
 Reading a query property in the component's markup subscribes the component to the key. The [todo example](todos.md#display-and-add-todos) passes an injected service method directly to `UseQuery`.
 
-The first overload accepts a function that takes a cancellation token. The second passes the key's argument to the function on every attempt. This keeps retries tied to the original ID even if a route parameter changes.
+Pass a [query definition](#query-options) to reuse the same read across a link and a page. The key overloads accept a function that takes a cancellation token, with or without the key's argument. The argument stays the same on every attempt. This keeps retries tied to the original ID even if a route parameter changes.
 
 ### Component lifecycle
 
@@ -209,11 +213,13 @@ Overrides of `OnAfterRender(bool)` and `Dispose(bool)` must call the base implem
 
 ### Query options
 
-`QueryOptions` has two init-only properties.
+Use `QueryOptions.Create(key, fetch)` or `QueryOptions.Create(key, fetch, staleTime)` to define a read. Both accept the same key and fetch pairs as `UseQuery`. The result is a `QueryOptions<T>` with a read-only `QueryKey<T> Key`. The definition binds the original argument for retries. Keep it within the lifetime of the services it captures. See the [profile factory](blazor-examples.md#give-each-read-a-key).
+
+For a component, pass a separate `QueryOptions` to override freshness or keep previous rows. It has two init-only properties.
 
 | Property | Default | Effect |
 | --- | --- | --- |
-| `TimeSpan? StaleTime` | `null` | Uses the global setting unless this component supplies an override. Different components can use different windows for the same key. |
+| `TimeSpan? StaleTime` | `null` | Uses the definition's window, then the client default. Zero makes cached data immediately stale. Different components can use different windows for the same key. |
 | `bool KeepPreviousData` | `false` | Shows the previous successful result while a new argument loads without data. |
 
 Both selections must opt in and share the same name and types. Use one pager per component. Give each filter or tenant a separate component with `@key`, as in [search and paging](blazor-examples.md#search-and-paging).
@@ -249,6 +255,14 @@ void Clear()
 | `SetData` | Stores one value, updates its timestamp, clears errors and invalidation, and notifies subscribers. Pending fetch callers receive the replacement value. Late responses cannot overwrite it. |
 | `InvalidateAsync` | Marks a key or group stale and waits for active queries to refresh. Inactive entries stay stale. Refresh errors appear on the queries. |
 | `Clear` | Resets this scope's cache and cancels pending work. Late results cannot repopulate the cleared cache. |
+
+### Fetch a definition
+
+The `QueryClientExtensions` methods accept `QueryOptions<T> query`, `TimeSpan? staleTime = null`, and `CancellationToken cancellationToken = default`. Call `await QueryClient.FetchAsync(query)` for a `T` or `await QueryClient.PrefetchAsync(query)` to warm the cache. Both share pending reads with the key overloads. Only prefetch suppresses service failures. Both propagate caller cancellation.
+
+A nonnegative `staleTime` overrides the definition for one call. Zero requests current data. Null inherits the definition's window or the client default. A window on a prefetch does not change another observer's policy. See [prefetch on intent](blazor-examples.md#prefetch-on-intent).
+
+The shipped `IQueryClient` interface is unchanged. The extensions can forward a definition with no window to a custom implementation. A window on the definition or call requires the client registered by `AddBlazorQuery`. A custom client gets `NotSupportedException` in that case.
 
 ### Cache-only reads
 
@@ -286,7 +300,7 @@ After a clear, a mounted selection has no data, error, or pending request. It is
 
 ## Mutations
 
-`QueryComponentBase` provides two protected methods. Each call creates a handle and runs its configuration once. Keep one handle per form or action so renders preserve pending and error state.
+`QueryComponentBase` provides these protected methods. Each call creates a handle and runs its configuration once. Keep one handle per form or action so renders preserve pending and error state.
 
 ```csharp
 MutationResult<TInput> UseMutation<TInput>(
@@ -296,6 +310,11 @@ MutationResult<TInput> UseMutation<TInput>(
 MutationResult<TInput, TResult> UseMutation<TInput, TResult>(
 	Func<TInput, CancellationToken, Task<TResult>> execute,
 	Action<MutationOptions<TInput>>? configure = null)
+
+MutationResult<TInput, TResult> UseMutationWithCacheUpdate<TInput, TResult>(
+	Func<TInput, CancellationToken, Task<TResult>> execute,
+	Func<TInput, QueryKey<TResult>> resultKey,
+	Action<MutationOptions<TInput>>? configure = null)
 ```
 
 | Service result | Handle and method |
@@ -303,7 +322,9 @@ MutationResult<TInput, TResult> UseMutation<TInput, TResult>(
 | `Task` | `MutationResult<TInput>` exposes `Task ExecuteAsync(TInput input, CancellationToken cancellationToken = default)`. See [remove a favorite](blazor-examples.md#remove-a-favorite). |
 | `Task<TResult>` | `MutationResult<TInput, TResult>` exposes `Task<TResult> ExecuteAsync(TInput input, CancellationToken cancellationToken = default)`. See [rename a user](blazor-examples.md#rename-a-user). |
 
-`MutationOptions<TInput>.Invalidate(QueryTarget target)` returns the same options instance for chaining. When the targets depend on a changing ID, key the form by that ID so the new form gets new targets.
+`MutationOptions<TInput>.Invalidate(QueryTarget target)` returns the same options instance for chaining. Use `InvalidateFor(Func<TInput, QueryTarget> selectTarget)` to choose a target for each submission. Both methods work with either service result. Selectors run once before the service call. Use the submitted input to select keys so navigation cannot redirect a pending write.
+
+Use `UseMutationWithCacheUpdate` when the response contains the complete value for one key. The client stores it like `SetData` and skips that key during invalidation, even inside a matching group. A newer successful write that stores or invalidates the same key takes precedence over an older response, even after eviction. An explicit `SetData` also supersedes pending responses for its key. A rejected submission does not supersede a pending success. Each successful caller receives its own response. This ordering applies to the local cache only.
 
 | Event | Handle and cache behavior |
 | --- | --- |
@@ -312,8 +333,11 @@ MutationResult<TInput, TResult> UseMutation<TInput, TResult>(
 | Service fails or times out while the write token is active | `ExecuteAsync` propagates the exception. The handle stores it in `Error` and sets `IsError`. The client leaves cached values and their freshness unchanged. |
 | Navigate away | The write can finish and refresh its targets in the same session. |
 | Cancel before submission | The service never runs. Cancellation throws `OperationCanceledException` without setting `IsError`. |
-| Cancel after submission | The client requests cancellation and invalidates the targets in the same session. The server can still commit the write. |
+| Cancel while the service call is pending | The client requests cancellation and invalidates the targets, including the result key, in the same session. The server can still commit the write. |
+| Cancel while refreshing lists | The caller stops waiting. The confirmed response stays cached and shared refreshes continue. |
 | Clear the client | Pending callers receive cancellation. The client ignores old-session completions and invalidations. |
+
+A cancellation callback registered by a service can throw when a cache update supersedes a pending read. The client still applies the update and invalidations before it reports the callback errors as an `AggregateException`. This does not set the handle's `IsError`.
 
 Await `ExecuteAsync` in the event handler. If the form stays visible, catch `OperationCanceledException` so the handler can finish normally and Blazor can render the enabled controls.
 

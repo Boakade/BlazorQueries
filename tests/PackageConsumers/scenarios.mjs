@@ -86,6 +86,32 @@ export async function exercise(open) {
     await check('new account');
     assert.equal(await page.locator('article').count(), 0);
 
+    await page.goto('/profiles');
+    const profile = page.getByRole('link', { name: 'User 42' });
+    await profile.hover();
+    await wait('#warm', '1');
+    await profile.focus();
+    await wait('#warm', '2');
+    await profile.press('Enter');
+    await wait('#profile', 'User 42');
+    await click('Read once');
+    await wait('#once', 'User 42');
+    await wait('#reads', '42');
+    await click('Read now');
+    await wait('#reads', '42,42');
+    await click('Rename');
+    await wait('#saving', 'pending');
+    await page.getByRole('link', { name: 'User 43' }).click();
+    await wait('#profile', 'User 43');
+    await click('Complete rename');
+    await wait('#saving', 'saved');
+    await wait('#list', 'refresh failed');
+    await wait('#list-reads', '2');
+    await wait('#profile', 'User 43');
+    await page.getByRole('link', { name: 'User 42' }).click();
+    await wait('#profile', 'Renamed 42');
+    await wait('#reads', '42,42,43');
+
     await page.goto('/selection');
     await wait('#team', 'id-1');
     await wait('#rows', 'current one');

@@ -7,5 +7,5 @@ public partial class UserDetails
 {
     [Parameter] public int Id { get; set; }
 
-    private QueryResult<Person> Profile => UseQuery(DirectoryQueries.ById(Id), Api.GetByIdAsync);
+    private QueryResult<Person> Profile => UseQuery(DirectoryQueries.Profile(Id, Api));
 }

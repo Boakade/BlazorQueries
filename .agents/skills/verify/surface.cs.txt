@@ -44,8 +44,30 @@ public abstract class QueryComponentBase : ComponentBase
     /* mutations */
 }
 
+public sealed class QueryOptions<T>
+{
+    internal QueryOptions() { }
+    public QueryKey<T> Key => throw new NotSupportedException();
+}
+
+public static class QueryClientExtensions
+{
+    public static Task<T> FetchAsync<T>(this IQueryClient client, QueryOptions<T> query,
+        TimeSpan? staleTime = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public static Task PrefetchAsync<T>(this IQueryClient client, QueryOptions<T> query,
+        TimeSpan? staleTime = null, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+}
+
 public sealed class QueryOptions
 {
+    public static QueryOptions<T> Create<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch)
+        => throw new NotSupportedException();
+    public static QueryOptions<T> Create<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch, TimeSpan staleTime)
+        => throw new NotSupportedException();
+    public static QueryOptions<T> Create<TArg, T>(QueryKey<TArg, T> key,
+        Func<TArg, CancellationToken, Task<T>> fetch) where TArg : notnull => throw new NotSupportedException();
+    public static QueryOptions<T> Create<TArg, T>(QueryKey<TArg, T> key,
+        Func<TArg, CancellationToken, Task<T>> fetch, TimeSpan staleTime) where TArg : notnull => throw new NotSupportedException();
     public TimeSpan? StaleTime { get; init; }
     public bool KeepPreviousData { get; init; }
 }
@@ -67,6 +89,7 @@ public sealed class QueryResult<T>
 
 public sealed class MutationOptions<TInput>
 {
+    public MutationOptions<TInput> InvalidateFor(Func<TInput, QueryTarget> selectTarget) => throw new NotSupportedException();
     public MutationOptions<TInput> Invalidate(QueryTarget target) => throw new NotSupportedException();
 }
 

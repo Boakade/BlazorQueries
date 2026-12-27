@@ -8,16 +8,16 @@ FeralBool.BlazorQuery brings [TanStack Query](https://tanstack.com/query)'s appr
 
 ## Documentation
 
-[Quick start](#quick-start) · [Blazor examples](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/docs/blazor-examples.md) · [API reference](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/docs/public-api.md) · [Sample app](https://github.com/FeralBool/BlazorQuery/tree/0.1.0/samples/Directory) · [Contributing](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/CONTRIBUTING.md)
+[Quick start](#quick-start) · [Blazor examples](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md) · [API reference](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/public-api.md) · [Sample app](https://github.com/FeralBool/BlazorQuery/tree/1.0.0-preview/samples/Directory) · [Contributing](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/CONTRIBUTING.md)
 
 ## Features
 
-- Typed query keys and shared requests across components
-- [Configurable freshness, retries, and cache lifetime](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/docs/public-api.md#registration)
-- [Parallel and dependent queries](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/docs/blazor-examples.md#account-overview)
-- [Prefetching](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/docs/blazor-examples.md#prefetch-on-intent) and request cancellation
-- [Pagination with previous results](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/docs/blazor-examples.md#search-and-paging)
-- [Mutations](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/docs/public-api.md#mutations) that refresh affected queries on success
+- [Typed query definitions](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/public-api.md#query-options) shared by `UseQuery`, `FetchAsync`, and `PrefetchAsync`
+- [Configurable freshness, retries, and cache lifetime](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/public-api.md#registration)
+- [Parallel and dependent queries](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md#account-overview)
+- [Prefetching](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md#prefetch-on-intent) and request cancellation
+- [Pagination with previous results](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md#search-and-paging)
+- [Mutations](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/public-api.md#mutations) that store a server response and refresh affected lists
 
 ## Quick start
 
@@ -28,10 +28,10 @@ FeralBool.BlazorQuery supports standalone Blazor WebAssembly and Interactive Ser
 Install the package from your app's project directory. Before 1.0, minor releases may change the API.
 
 ```shell
-dotnet package add FeralBool.BlazorQuery --version 0.1.0
+dotnet package add FeralBool.BlazorQuery --version 1.0.0-preview.1
 ```
 
-If you used an earlier local build, remove its package reference, change your C# and Razor imports to `FeralBool.BlazorQuery`, and rebuild. The query and mutation APIs are unchanged.
+Existing `0.1.0` calls still work. The [preview guide](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md#prefetch-on-intent) shows how to share a profile definition across a link and a page.
 
 ### Register the query client
 
@@ -61,7 +61,8 @@ Pass your service methods to `UseQuery` and `UseMutation`. In this excerpt, a su
 {
 	private static readonly QueryKey<Todo[]> TodosKey = new("todos");
 
-	private QueryResult<Todo[]> Todos => UseQuery(TodosKey, Api.GetTodosAsync);
+	private QueryOptions<Todo[]> List => QueryOptions.Create(TodosKey, Api.GetTodosAsync, TimeSpan.FromMinutes(1));
+	private QueryResult<Todo[]> Todos => UseQuery(List);
 
 	private MutationResult<string> AddTodo
 	{
@@ -71,9 +72,9 @@ Pass your service methods to `UseQuery` and `UseMutation`. In this excerpt, a su
 }
 ```
 
-Read `Todos.HasData` and `Todos.Data` in the markup to subscribe to the list. In a click handler, call `await AddTodo.ExecuteAsync("Review pull request")`.
+Read `Todos.HasData` and `Todos.Data` in the markup to subscribe to the list. Use `await QueryClient.PrefetchAsync(List)` to warm the cache or `await QueryClient.FetchAsync(List, staleTime: TimeSpan.Zero)` for a current value. In a click handler, call `await AddTodo.ExecuteAsync("Review pull request")`.
 
-[See the complete example](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/docs/todos.md) for `TodoService`, registration, and the full Razor component.
+[See the complete example](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/todos.md) for `TodoService`, registration, and the full Razor component.
 
 ## Acknowledgment
 
@@ -81,4 +82,4 @@ BlazorQuery is an independent open-source project inspired by TanStack Query. It
 
 ## License
 
-[MIT](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/LICENSE)
+[MIT](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/LICENSE)

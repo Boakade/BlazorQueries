@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
-$version = '0.1.0'
+$version = '1.0.0-preview.1'
 $run = (New-Item -ItemType Directory "$root/.audit/package/$([IO.Path]::GetRandomFileName())").FullName
 $feed = "$run/feed"
 $config = "$run/NuGet.Config"

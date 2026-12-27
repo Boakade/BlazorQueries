@@ -1,6 +1,6 @@
 # Directory sample and lifecycle tests
 
-Interactive Server and standalone WebAssembly share the same [Razor pages](Shared/DirectoryPages) and use the [library](../../src/FeralBool.BlazorQuery) through a project reference. The sample registers a one-minute freshness window so it can reuse the completed prefetch when the profile opens. The library defaults to zero so a later prefetch or a new profile observer checks for current data. Its profile uses a [code-behind property](Shared/DirectoryPages/UserDetails.razor.cs), and its directory and pager use Razor locals. [Folder imports](Shared/DirectoryPages/_Imports.razor) set the component base once.
+Interactive Server and standalone WebAssembly share the same [Razor pages](Shared/DirectoryPages) and use the [library](../../src/FeralBool.BlazorQuery) through a project reference. The sample registers a one-minute freshness window so it can reuse the completed prefetch when the profile opens. The library defaults to zero so a later prefetch or a new profile observer checks for current data. The link and the profile share a [typed definition](Shared/DirectoryPages/DirectoryQueries.cs) that binds the ID to the scoped service. The profile uses a [code-behind property](Shared/DirectoryPages/UserDetails.razor.cs), and its directory and pager use Razor locals. [Folder imports](Shared/DirectoryPages/_Imports.razor) set the component base once.
 
 ## Try the directory
 
@@ -24,7 +24,7 @@ Each browser app or server circuit gets its own demo data. A full reload starts 
 
 1. Open **Ada Lovelace**. Choose **Pause writes**, enter **Ada Byron** and select **Save**. The input and save button stay disabled. Go to **Search directory** and resume writes. The first page shows Ada Byron. The [rename form](Shared/DirectoryPages/RenameUser.razor) invalidates both this page and its group. The active page refreshes once.
 2. Select **Refresh search results**. The [toolbar](Shared/DirectoryToolbar.razor) uses the scoped client directly. Open **Ada Byron** and submit **A**. The API rejects the one-letter name. The form keeps the draft.
-3. Check **Simulate profile failures**, enter **Ada King** and save again. The write succeeds. The heading keeps the old name, the input shows **Ada King**, and **Save** stays disabled until you edit the name. Start another draft, clear the checkbox and select **Retry**. Only the profile reloads. The heading changes to **Ada King** and your draft remains in the input.
+3. Check **Simulate profile failures**, enter **Ada King** and save again. The heading and input show **Ada King** without another profile request. Select **Refresh** to trigger a read failure. The saved name stays visible. Start another draft, clear the checkbox and select **Retry**. The profile reloads and your draft remains in the input.
 4. Open **Favorites**. Pause writes and select **Remove**. Resume writes. The [no-result handle](Shared/DirectoryPages/Favorites.razor) awaits the HTTP 204 response and the favorites refresh. The list becomes empty.
 
 To try cancellation, pause a rename and select **Cancel wait**. The sample pauses inside the service before sending the HTTP request. The form keeps its draft. The library invalidates the profile because the service was invoked. In a real application the server may already have committed a canceled write.

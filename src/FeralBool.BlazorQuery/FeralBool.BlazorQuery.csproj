@@ -4,7 +4,8 @@
     <AnalysisLevel>10.0-recommended</AnalysisLevel>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionPrefix>1.0.0</VersionPrefix>
+    <VersionSuffix>preview.1</VersionSuffix>
     <PackageId>FeralBool.BlazorQuery</PackageId>
     <Authors>FeralBool</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

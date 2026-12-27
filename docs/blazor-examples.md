@@ -77,7 +77,7 @@ public partial class UserDetails
 	[Parameter] public int Id { get; set; }
 
 	private QueryResult<UserDto> Profile =>
-		UseQuery(UserQueries.ById(Id), Api.GetByIdAsync);
+		UseQuery(UserQueries.Profile(Id, Api));
 }
 ```
 
@@ -180,7 +180,7 @@ Create `UnreadSnapshot.razor` to check the inbox on demand. `FetchAsync` reuses 
 
 ## Prefetch on intent
 
-Create `UserLink.razor` to start a profile request when a user points at a link or moves keyboard focus to it. Use the same key and service method as the [profile page](#user-details).
+Create `UserLink.razor` to start a profile request when a user points at a link or moves keyboard focus to it. The link and [profile page](#user-details) share the [profile definition](#give-each-read-a-key). It holds the key, the service method, and a one-minute freshness window.
 
 ```razor
 @inject IUserApi Api
@@ -195,11 +195,13 @@ Create `UserLink.razor` to start a profile request when a user points at a link 
 	[Parameter, EditorRequired] public string Name { get; set; } = "";
 
 	private Task WarmAsync() =>
-		QueryClient.PrefetchAsync(UserQueries.ById(Id), Api.GetByIdAsync);
+		QueryClient.PrefetchAsync(UserQueries.Profile(Id, Api));
 }
 ```
 
 In the directory loop, replace the anchor with the `UserLink` component shown in [the search results](#search-and-paging). Navigation can join a pending request or reuse a fresh profile. A failed prefetch leaves the link usable.
+
+For a one-time read, call `await QueryClient.FetchAsync(UserQueries.Profile(Id, Api))`. Add `staleTime: TimeSpan.Zero` to fetch again even within the minute. The override affects only this call. A pending request for the same key still serves both callers.
 
 ## Account overview
 
@@ -347,7 +349,7 @@ Disable **Next** while the previous rows are visible. Their `HasNext` value desc
 
 Create `RenameUser.razor` for the [profile page](#user-details). Keep one mutation handle for the lifetime of the form. The C# 14 `field` keyword lets the getter create the handle on first use.
 
-Invalidate the profile and every list that can show the old name. The `Searches` group covers all terms and pages.
+The server returns the complete profile. Store it under the ID from the submitted request. Invalidate each list that can show the old name. The `Searches` group covers all terms and pages.
 
 ```razor
 @inject IUserApi Api
@@ -370,34 +372,23 @@ Invalidate the profile and every list that can show the old name. The `Searches`
 	[Parameter, EditorRequired] public string CurrentName { get; set; } = "";
 
 	private string? _draft;
-	private (string Previous, string Saved)? _confirmation;
 	private string? _message;
-
-	private string SavedName => _confirmation?.Saved ?? CurrentName;
 
 	private string Name
 	{
-		get => _draft ?? SavedName;
+		get => _draft ?? CurrentName;
 		set => _draft = value;
 	}
 
-	private bool CanSave => !Save.IsPending && !string.IsNullOrWhiteSpace(_draft) && _draft.Trim() != SavedName;
+	private bool CanSave => !Save.IsPending && !string.IsNullOrWhiteSpace(_draft) && _draft.Trim() != CurrentName;
 
 	private MutationResult<RenameRequest, UserDto> Save
 	{
-		get => field ??= UseMutation<RenameRequest, UserDto>(Api.RenameAsync, options => options
-			.Invalidate(UserQueries.ById(Id))
-			.Invalidate(UserQueries.All)
-			.Invalidate(UserQueries.Searches)
-			.Invalidate(UserQueries.Favorites));
-	}
-
-	protected override void OnParametersSet()
-	{
-		if (_confirmation?.Previous != CurrentName)
-		{
-			_confirmation = null;
-		}
+		get => field ??= UseMutationWithCacheUpdate<RenameRequest, UserDto>(
+			Api.RenameAsync, request => UserQueries.ById(request.Id), options => options
+				.Invalidate(UserQueries.All)
+				.Invalidate(UserQueries.Searches)
+				.Invalidate(UserQueries.Favorites));
 	}
 
 	private async Task SaveAsync()
@@ -411,7 +402,6 @@ Invalidate the profile and every list that can show the old name. The `Searches`
 		try
 		{
 			var saved = await Save.ExecuteAsync(new RenameRequest(Id, Name.Trim()));
-			_confirmation = CurrentName == saved.Name ? null : (CurrentName, saved.Name);
 			_draft = null;
 			_message = $"Saved as {saved.Name}.";
 		}
@@ -427,7 +417,7 @@ Invalidate the profile and every list that can show the old name. The `Searches`
 }
 ```
 
-**Save** stays disabled until the write and active refreshes finish. A failed write leaves the draft intact. If the write succeeds and the profile refresh fails, the input shows the name the server returned. The heading keeps the old name until a refresh succeeds.
+**Save** stays disabled until the write and active refreshes finish. A failed write leaves the draft intact. On success the heading and input show the returned name without another profile read. A failed list refresh leaves the saved profile visible. If the service returns only a confirmation, use `UseMutation` with `options.InvalidateFor(request => UserQueries.ById(request.Id))` to reload the submitted profile.
 
 ## Remove a favorite
 
@@ -567,6 +557,9 @@ public static class UserQueries
 {
 	public static QueryKey<UserDto[]> All { get; } = new("users.all");
 	public static QueryKey<int, UserDto> ById(int id) => new("users.by-id", id);
+	public static QueryOptions<UserDto> Profile(int id, IUserApi api) =>
+		QueryOptions.Create(ById(id), api.GetByIdAsync, TimeSpan.FromMinutes(1));
+
 	public static QueryKey<int, TeamDto> Team(int id) => new("teams.by-id", id);
 	public static QueryKey<int> UnreadCount { get; } = new("inbox.unread");
 	public static QueryKey<UserDto[]> Favorites { get; } = new("users.favorites");
@@ -576,9 +569,11 @@ public static class UserQueries
 }
 ```
 
+The factory receives the injected service on each call. Never put a definition that holds a scoped service in a static field. Use the definition's `Key` for cache lookups or call `ById` directly.
+
 ### Configure the pages
 
-In `Program.cs`, replace the default registration with this one. The one-minute freshness window lets a profile page reuse a successful prefetch. The package default is zero.
+In `Program.cs`, replace the default registration with this one. The profile definition sets its own freshness window. Other queries inherit this host's one-minute window unless they override it. The package default is zero.
 
 ```csharp
 using FeralBool.BlazorQuery;

@@ -116,6 +116,7 @@ static class Read
 }
 
 Build-Examples "$Work/Proposal" $proposal
+$book['Preview.razor'] = @(Read-Blocks "$Root/docs/preview-api-review.md" 1)[0]
 Build-Examples "$Work/Book" $book
 
 $api = Read-Blocks "$Root/docs/public-api.md" 12
@@ -152,6 +153,16 @@ static class Invalid
         _ = client.GetData(UserQueries.Searches);
         string? name = client.GetData(UserQueries.ById(42));
         client.SetData(UserQueries.Searches, 1);
+        QueryOptions<string> query = QueryOptions.Create(UserQueries.ById(42), (id, ct) => Task.FromResult(new UserDto(id, "Ada", 1)));
+        client.SetData(UserQueries.Profile(42, null!).Key, "wrong");
+    }
+}
+abstract class InvalidForm : QueryComponentBase
+{
+    void Configure(IUserApi api)
+    {
+        Func<RenameRequest, QueryKey<string>> key = request => new("names");
+        _ = UseMutationWithCacheUpdate<RenameRequest, UserDto>(api.RenameAsync, key);
     }
 }
 '@ | Set-Content -LiteralPath "$Work/Book/Invalid.cs"
@@ -167,10 +178,11 @@ $actual = foreach ($result in $run.results) {
         "$(([uri]$file.uri).Segments[-1]) $($file.region.startLine) $($result.ruleId)"
     }
 }
-$expected = 'Invalid.cs 6 CS0411','Invalid.cs 7 CS0029','Invalid.cs 8 CS1503'
+$expected = 'Invalid.cs 6 CS0411','Invalid.cs 7 CS0029','Invalid.cs 8 CS1503',
+    'Invalid.cs 9 CS0029','Invalid.cs 10 CS0411','Invalid.cs 18 CS1503'
 if (Compare-Object $expected @($actual)) {
     Get-Content -LiteralPath $log | Out-Host
-    throw "Expected only the two invalid group calls and the wrong result type to fail. See $log."
+    throw "Unexpected compiler errors in the invalid cache, query, or mutation examples. See $log."
 }
-Write-Output "Compiled the documented examples and verified all three type errors. See $log."
+Write-Output "Compiled the documented examples and verified all six type errors. See $log."
 exit 0

@@ -45,7 +45,19 @@ try {
     $xml.Save("$Feed/manifest.xml")
     foreach ($name in 'README.md','icon.png','LICENSE') { (Read-Entry $package $name).Dispose() }
     $xml.Load((Read-Entry $package "$lib.xml"))
-    if (!$xml.doc.members.member.Count) { throw 'Missing XML documentation' }
+    $members = $xml.doc.members.member
+    $errorFlag = $members | Where-Object name -CEQ 'P:FeralBool.BlazorQuery.QueryResult`1.IsError'
+    if ($errorFlag.summary -notmatch 'refresh' -or $errorFlag.summary -notmatch 'data') {
+        throw 'IsError should explain data retained after a failed refresh.'
+    }
+    $prefetch = @($members | Where-Object name -Match '\.PrefetchAsync`')
+    if ($prefetch.Count -ne 3 -or ($prefetch | Where-Object {
+        $_.summary -notmatch 'service' -or $_.summary -notmatch 'caller cancellation'
+    })) { throw 'Each prefetch overload must distinguish service failures from caller cancellation.' }
+    $commit = git rev-parse HEAD
+    if ($meta.repository.commit -cne $commit -or $meta.repository.url -cne $meta.projectUrl) {
+        throw "Expected the repository and source revision $commit in the manifest."
+    }
 
     $pe = [System.Reflection.PortableExecutable.PEReader]::new((Read-Entry $package "$lib.dll"))
     $provider = [System.Reflection.Metadata.MetadataReaderProvider]::FromPortablePdbStream((Read-Entry $symbols "$lib.pdb"))
@@ -56,9 +68,17 @@ try {
         if ($pe.ReadCodeViewDebugDirectoryData($codeView).Guid -ne $id.Guid -or $codeView.Stamp -ne $id.Stamp) {
             throw 'Portable PDB does not match the distributed DLL'
         }
+        $sourceLink = $null
         $embedded = foreach ($handle in $reader.CustomDebugInformation) {
             $info = $reader.GetCustomDebugInformation($handle)
+            if ($reader.GetGuid($info.Kind) -eq [guid]'cc110556-a091-4d38-9fec-25ab9a351a6a') {
+                $sourceLink = [Text.Encoding]::UTF8.GetString($reader.GetBlobBytes($info.Value)) | ConvertFrom-Json
+            }
             if ($reader.GetGuid($info.Kind) -eq [guid]'0e8a571b-6926-466e-b4ad-8ab04611f5fe') { $info.Parent }
+        }
+        $expectedSource = "https://raw.githubusercontent.com/FeralBool/BlazorQuery/$commit/*"
+        if ($sourceLink.documents.'/_/*' -cne $expectedSource) {
+            throw "Source Link must map /_/* to $expectedSource. Found $($sourceLink | ConvertTo-Json)"
         }
         if (!$embedded -or $embedded.Count -ne $reader.Documents.Count) { throw 'Missing embedded sources' }
         foreach ($document in $reader.Documents) {

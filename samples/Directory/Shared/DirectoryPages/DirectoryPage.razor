@@ -23,12 +23,12 @@
         <ul>
             @foreach (var person in rows)
             {
-                var key = DirectoryQueries.ById(person.Id);
+                var profile = DirectoryQueries.Profile(person.Id, Api);
                 <li @key="person.Id">
                     <a href="@($"/directory/{person.Id}")"
-                       @onpointerenter="() => WarmAsync(key)"
-                       @onfocus="() => WarmAsync(key)">@person.Name</a>
-                    @if (QueryClient.GetData(key) is not null)
+                       @onpointerenter="() => QueryClient.PrefetchAsync(profile)"
+                       @onfocus="() => QueryClient.PrefetchAsync(profile)">@person.Name</a>
+                    @if (QueryClient.GetData(profile.Key) is not null)
                     {
                         <small>Cached</small>
                     }
@@ -43,8 +43,3 @@
     <button @onclick="people.RefetchAsync">Retry</button>
 }
 <p>Profile requests <span id="profile-calls">@Api.ProfileCalls</span></p>
-
-@code
-{
-    private Task WarmAsync(QueryKey<int, Person> key) => QueryClient.PrefetchAsync(key, Api.GetByIdAsync);
-}

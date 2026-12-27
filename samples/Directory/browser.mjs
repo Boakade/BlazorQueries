@@ -169,7 +169,7 @@ async function exercise(host, url, useDefaultFreshness = false) {
         await exerciseMutations({ host, page, click, wait, evidence });
         if (host !== 'Server') {
             assert.deepEqual(requests.filter(([, url]) => url.includes('/api/users/42')).map(([status]) => status),
-                [200, 200, 200, 200, 400, 200, 503, 200, 200, 503, 200]);
+                [200, 200, 200, 400, 200, 503, 200, 200, 503, 200]);
             assert.deepEqual(requests.filter(([, url]) => url.includes('/api/favorites')).map(([status]) => status),
                 [200, 204, 200, 200]);
             evidence.push({ label: 'mutation HTTP responses', requests });

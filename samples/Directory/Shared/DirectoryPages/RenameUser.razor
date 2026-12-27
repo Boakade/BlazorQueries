@@ -21,36 +21,25 @@
     [Parameter, EditorRequired] public string CurrentName { get; set; } = "";
 
     private string? _draft;
-    private (string Previous, string Saved)? _confirmation;
     private string? _message;
     private CancellationTokenSource? _pending;
 
-    private string SavedName => _confirmation?.Saved ?? CurrentName;
-
     private string Name
     {
-        get => _draft ?? SavedName;
+        get => _draft ?? CurrentName;
         set => _draft = value;
     }
 
-    private bool CanSave => !Save.IsPending && !string.IsNullOrWhiteSpace(_draft) && _draft.Trim() != SavedName;
+    private bool CanSave => !Save.IsPending && !string.IsNullOrWhiteSpace(_draft) && _draft.Trim() != CurrentName;
 
     private MutationResult<RenameRequest, Person> Save
     {
-        get => field ??= UseMutation<RenameRequest, Person>(Api.RenameAsync, options => options
-            .Invalidate(DirectoryQueries.ById(Id))
-            .Invalidate(DirectoryQueries.All)
-            .Invalidate(DirectoryQueries.Favorites)
-            .Invalidate(DirectoryQueries.Search(new UserFilter("", 1)))
-            .Invalidate(DirectoryQueries.Searches));
-    }
-
-    protected override void OnParametersSet()
-    {
-        if (_confirmation?.Previous != CurrentName)
-        {
-            _confirmation = null;
-        }
+        get => field ??= UseMutationWithCacheUpdate<RenameRequest, Person>(
+            Api.RenameAsync, request => DirectoryQueries.ById(request.Id), options => options
+                .Invalidate(DirectoryQueries.All)
+                .Invalidate(DirectoryQueries.Favorites)
+                .Invalidate(DirectoryQueries.Search(new UserFilter("", 1)))
+                .Invalidate(DirectoryQueries.Searches));
     }
 
     private async Task SaveAsync()
@@ -66,7 +55,6 @@
         try
         {
             var saved = await Save.ExecuteAsync(new RenameRequest(Id, Name.Trim()), cancellation.Token);
-            _confirmation = CurrentName == saved.Name ? null : (CurrentName, saved.Name);
             _draft = null;
             _message = $"Saved as {saved.Name}.";
         }
