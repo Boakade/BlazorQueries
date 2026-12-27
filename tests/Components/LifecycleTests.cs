@@ -13,6 +13,48 @@ namespace BlazorQueries.Components.Tests;
 public sealed partial class LifecycleTests
 {
     [Fact]
+    public async Task A_render_during_the_first_fetch_does_not_leave_a_subscription_after_disposal()
+    {
+        await using var provider = new ServiceCollection().AddBlazorQueries().BuildServiceProvider();
+        await using var display = new Display(provider);
+        await display.Dispatcher.InvokeAsync(async () =>
+        {
+            var panel = display.Add<ReentrantPanel>();
+            var gate = display.HoldNextDisplay();
+            await panel.SetParametersAsync(ParameterView.Empty);
+            gate.SetResult();
+            await UntilAsync(() => panel.Calls == 1);
+            display.Remove(panel);
+            Assert.True(panel.Token.IsCancellationRequested);
+            panel.Reply.SetResult("obsolete");
+            await display.Client.InvalidateAsync(ReentrantPanel.Key);
+            Assert.Equal(1, panel.Calls);
+        }).WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private sealed class ReentrantPanel : QueryComponentBase
+    {
+        internal static readonly QueryKey<string> Key = new("profile");
+        internal TaskCompletionSource<string> Reply { get; } = new();
+        internal int Calls { get; private set; }
+        internal CancellationToken Token { get; private set; }
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder) =>
+            builder.AddContent(0, UseQuery(Key, FetchAsync).Data);
+
+        private Task<string> FetchAsync(CancellationToken token)
+        {
+            Token = token;
+            if (++Calls == 1)
+            {
+                StateHasChanged();
+            }
+
+            return Reply.Task;
+        }
+    }
+
+    [Fact]
     public Task Two_updates_in_the_same_display_batch_attach_only_the_last_key() => RunAsync(async (view, probe) =>
     {
         var panel = view.Add<LifecyclePanel>();

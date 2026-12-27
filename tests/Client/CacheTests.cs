@@ -61,6 +61,43 @@ public class CacheTests
     }
 
     [Fact]
+    public void The_expiry_timer_does_not_retain_the_first_callers_context()
+    {
+        using var client = new QueryClient(new QuerySettings(Minute, Minute, 0, true), TimeProvider.System);
+        var caller = StartExpiryTimer(client);
+        GC.Collect();
+        Assert.False(caller.IsAlive);
+        Assert.Equal(1, client.GetData(Count));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference StartExpiryTimer(IQueryClient client)
+    {
+        var context = new AsyncLocal<object?> { Value = new object() };
+        var caller = new WeakReference(context.Value);
+        client.SetData(Count, 1);
+        context.Value = null;
+        return caller;
+    }
+
+    [Fact]
+    public async Task An_abandoned_refresh_cannot_retain_an_expired_profile()
+    {
+        using var scope = new ClientScope();
+        var profile = CacheProfile(scope.Client);
+        var service = new TaskCompletionSource<Profile>();
+        using var caller = new CancellationTokenSource();
+        var refresh = scope.Client.FetchAsync(User, _ => service.Task, caller.Token);
+        caller.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => refresh);
+        scope.Clock.Advance(5 * Minute);
+        Assert.False(scope.Client.TryGetData(User, out _));
+        GC.Collect();
+        Assert.False(profile.IsAlive);
+        service.SetResult(new Profile("Late"));
+    }
+
+    [Fact]
     public async Task Wall_clock_adjustments_do_not_change_freshness_or_overflow_retention()
     {
         var clock = new AdjustableClock();
