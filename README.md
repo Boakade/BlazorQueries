@@ -2,7 +2,7 @@
 
 [![NuGet](https://img.shields.io/nuget/v/FeralBool.BlazorQuery.svg)](https://www.nuget.org/packages/FeralBool.BlazorQuery)
 
-FeralBool.BlazorQuery shares requests across Blazor components, caches results and refreshes affected queries after a write. Essentially [TanStack Query](https://tanstack.com/query) for Blazor.
+FeralBool.BlazorQuery brings [TanStack Query](https://tanstack.com/query)'s approach to server state management to Blazor. It provides typed queries, shared caching, background refetching, mutations, and cache invalidation through idiomatic C# APIs.
 
 ## Documentation
 
@@ -72,6 +72,10 @@ Pass your service methods to `UseQuery` and `UseMutation`. In this excerpt, a su
 Read `Todos.HasData` and `Todos.Data` in the markup to subscribe to the list. In a click handler, call `await AddTodo.ExecuteAsync("Review pull request")`.
 
 [See the complete example](https://github.com/FeralBool/BlazorQuery/blob/0.1.0/docs/todos.md) for `TodoService`, registration, and the full Razor component.
+
+## Acknowledgment
+
+BlazorQuery is an independent open-source project inspired by TanStack Query. It is not affiliated with or endorsed by TanStack.
 
 ## License
 
