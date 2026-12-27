@@ -1,6 +1,4 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/FeralBool/BlazorQuery/0.1.0/src/FeralBool.BlazorQuery/icon.png" alt="" width="80" />
-</p>
+![FeralBool.BlazorQuery icon](https://raw.githubusercontent.com/FeralBool/BlazorQuery/0.1.0/src/FeralBool.BlazorQuery/icon.png)
 
 # FeralBool.BlazorQuery
 
