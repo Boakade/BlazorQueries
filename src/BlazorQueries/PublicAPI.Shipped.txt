@@ -20,6 +20,7 @@ BlazorQueries.IQueryClient.SetData<T>(BlazorQueries.QueryKey<T>! key, T value) -
 BlazorQueries.IQueryClient.TryGetData<T>(BlazorQueries.QueryKey<T>! key, out T value) -> bool
 BlazorQueries.MutationOptions<TInput>
 BlazorQueries.MutationOptions<TInput>.Invalidate(BlazorQueries.QueryTarget! target) -> BlazorQueries.MutationOptions<TInput>!
+BlazorQueries.MutationOptions<TInput>.InvalidateFor(System.Func<TInput, BlazorQueries.QueryTarget!>! selectTarget) -> BlazorQueries.MutationOptions<TInput>!
 BlazorQueries.MutationResult<TInput, TResult>
 BlazorQueries.MutationResult<TInput, TResult>.Error.get -> System.Exception?
 BlazorQueries.MutationResult<TInput, TResult>.ExecuteAsync(TInput input, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<TResult>!
@@ -30,13 +31,17 @@ BlazorQueries.MutationResult<TInput>.Error.get -> System.Exception?
 BlazorQueries.MutationResult<TInput>.ExecuteAsync(TInput input, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
 BlazorQueries.MutationResult<TInput>.IsError.get -> bool
 BlazorQueries.MutationResult<TInput>.IsPending.get -> bool
+BlazorQueries.QueryClientExtensions
 BlazorQueries.QueryComponentBase
 BlazorQueries.QueryComponentBase.Dispose() -> void
 BlazorQueries.QueryComponentBase.QueryClient.get -> BlazorQueries.IQueryClient!
 BlazorQueries.QueryComponentBase.QueryComponentBase() -> void
 BlazorQueries.QueryComponentBase.UseMutation<TInput, TResult>(System.Func<TInput, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>!>! execute, System.Action<BlazorQueries.MutationOptions<TInput>!>? configure = null) -> BlazorQueries.MutationResult<TInput, TResult>!
 BlazorQueries.QueryComponentBase.UseMutation<TInput>(System.Func<TInput, System.Threading.CancellationToken, System.Threading.Tasks.Task!>! execute, System.Action<BlazorQueries.MutationOptions<TInput>!>? configure = null) -> BlazorQueries.MutationResult<TInput>!
+BlazorQueries.QueryComponentBase.UseMutationWithCacheUpdate<TInput, TResult>(System.Func<TInput, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>!>! execute, System.Func<TInput, BlazorQueries.QueryKey<TResult>!>! resultKey, System.Action<BlazorQueries.MutationOptions<TInput>!>? configure = null) -> BlazorQueries.MutationResult<TInput, TResult>!
 BlazorQueries.QueryComponentBase.UseQuery<T>(BlazorQueries.QueryKey<T>! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, BlazorQueries.QueryOptions? options = null) -> BlazorQueries.QueryResult<T>!
+BlazorQueries.QueryComponentBase.UseQuery<T>(BlazorQueries.QueryOptions<T>! query, BlazorQueries.QueryOptions? options) -> BlazorQueries.QueryResult<T>!
+BlazorQueries.QueryComponentBase.UseQuery<T>(BlazorQueries.QueryOptions<T>! query) -> BlazorQueries.QueryResult<T>!
 BlazorQueries.QueryComponentBase.UseQuery<TArg, T>(BlazorQueries.QueryKey<TArg, T>! key, System.Func<TArg, System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, BlazorQueries.QueryOptions? options = null) -> BlazorQueries.QueryResult<T>!
 BlazorQueries.QueryGroup
 BlazorQueries.QueryGroup.QueryGroup(string! name) -> void
@@ -51,6 +56,8 @@ BlazorQueries.QueryOptions.KeepPreviousData.init -> void
 BlazorQueries.QueryOptions.QueryOptions() -> void
 BlazorQueries.QueryOptions.StaleTime.get -> System.TimeSpan?
 BlazorQueries.QueryOptions.StaleTime.init -> void
+BlazorQueries.QueryOptions<T>
+BlazorQueries.QueryOptions<T>.Key.get -> BlazorQueries.QueryKey<T>!
 BlazorQueries.QueryResult<T>
 BlazorQueries.QueryResult<T>.Data.get -> T?
 BlazorQueries.QueryResult<T>.Error.get -> System.Exception?
@@ -72,6 +79,12 @@ override BlazorQueries.QueryKey<TArg, T>.GetHashCode() -> int
 override BlazorQueries.QueryTarget.GetHashCode() -> int
 override sealed BlazorQueries.QueryTarget.Equals(object? obj) -> bool
 static BlazorQueries.BlazorQueriesServiceCollectionExtensions.AddBlazorQueries(this Microsoft.Extensions.DependencyInjection.IServiceCollection! services, System.Action<BlazorQueries.BlazorQueriesOptions!>? configure = null) -> Microsoft.Extensions.DependencyInjection.IServiceCollection!
+static BlazorQueries.QueryClientExtensions.FetchAsync<T>(this BlazorQueries.IQueryClient! client, BlazorQueries.QueryOptions<T>! query, System.TimeSpan? staleTime = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
+static BlazorQueries.QueryClientExtensions.PrefetchAsync<T>(this BlazorQueries.IQueryClient! client, BlazorQueries.QueryOptions<T>! query, System.TimeSpan? staleTime = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
+static BlazorQueries.QueryOptions.Create<T>(BlazorQueries.QueryKey<T>! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, System.TimeSpan staleTime) -> BlazorQueries.QueryOptions<T>!
+static BlazorQueries.QueryOptions.Create<T>(BlazorQueries.QueryKey<T>! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch) -> BlazorQueries.QueryOptions<T>!
+static BlazorQueries.QueryOptions.Create<TArg, T>(BlazorQueries.QueryKey<TArg, T>! key, System.Func<TArg, System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, System.TimeSpan staleTime) -> BlazorQueries.QueryOptions<T>!
+static BlazorQueries.QueryOptions.Create<TArg, T>(BlazorQueries.QueryKey<TArg, T>! key, System.Func<TArg, System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch) -> BlazorQueries.QueryOptions<T>!
 static BlazorQueries.QueryTarget.operator !=(BlazorQueries.QueryTarget? left, BlazorQueries.QueryTarget? right) -> bool
 static BlazorQueries.QueryTarget.operator ==(BlazorQueries.QueryTarget? left, BlazorQueries.QueryTarget? right) -> bool
 virtual BlazorQueries.QueryComponentBase.BuildRenderTree(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder! builder) -> void

@@ -271,6 +271,8 @@ A failed team request leaves the other panels usable. A profile change can selec
 
 In `UserSearch.razor`, keep the draft separate from the submitted term. Key the results component by the submitted term. Each new search starts on page 1 without rows from the previous search.
 
+This example has one directory. If users can switch tenants or accounts, include those IDs in both `UserFilter` and the component key, for example `@key="(TenantId, UserId, _term)"`. Changing only the query key can leave the previous account's rows on screen while the next request runs. [Clear the session](public-api.md#session-changes) on logout.
+
 ```razor
 @page "/users/search"
 

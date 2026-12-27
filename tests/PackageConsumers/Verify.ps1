@@ -4,7 +4,7 @@ param([switch]$IncludeBaseline)
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $root = (Resolve-Path "$PSScriptRoot/../..").Path
-$version = '1.0.0-preview.1'
+$version = '1.0.0'
 $run = (New-Item -ItemType Directory "$root/.audit/package/$([IO.Path]::GetRandomFileName())").FullName
 $feed = "$run/feed"
 $config = "$run/NuGet.Config"
@@ -17,7 +17,8 @@ try {
     & "$PSScriptRoot/Inspect.ps1" -Feed $feed -Version $version
     $name = "BlazorQueries.$version.nupkg"
     $hash = (Get-FileHash "$feed/$name").Hash
-    "$hash  $name" | Set-Content "$feed/sha256.txt"
+    $symbols = "BlazorQueries.$version.snupkg"
+    "$hash  $name", "$((Get-FileHash "$feed/$symbols").Hash)  $symbols" | Set-Content "$feed/sha256.txt"
     @'
 <configuration>
   <packageSources>

@@ -37,4 +37,4 @@ Check `IsLoading` for a first load and `IsFetching` for any pending read. After 
 
 A mutation refreshes the targets you specify. In the [rename form](blazor-examples.md#rename-a-user), the server returns the saved profile. BlazorQueries stores it under the submitted ID and refreshes the active lists that show the name. An inactive list stays stale until a later read.
 
-If you're coming from TanStack Query, this preview doesn't poll or refresh automatically on window focus or network reconnect. See the [release scope](v1.0.md#release-scope) for supported behaviors.
+BlazorQueries 1.0 doesn't poll or refresh automatically on window focus or network reconnect. If you need a refresh after reconnecting, call `RefetchAsync` on the active result or invalidate its key. See the [release scope](v1.0.md#release-scope).

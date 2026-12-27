@@ -8,24 +8,55 @@ Fetch, cache, and refresh server data in .NET 10 Blazor. If a page and a sidebar
 
 ## Installation
 
-Use an Interactive Server or standalone WebAssembly app on .NET 10. For the source preview, clone the repository beside your app. Run these commands in the folder that contains your app's `.csproj`.
+In a .NET 10 Interactive Server or standalone WebAssembly app, run this command beside the app's `.csproj`.
 
 ```sh
-git clone https://github.com/FeralBool/BlazorQueries.git ../BlazorQueries
-dotnet reference add ../BlazorQueries/src/BlazorQueries/BlazorQueries.csproj --project .
-```
-
-If you use a NuGet feed that contains the preview, install the package instead of adding a project reference.
-
-```sh
-dotnet package add BlazorQueries --version 1.0.0-preview.1 --project .
+dotnet package add BlazorQueries --version 1.0.0 --project .
 ```
 
 [Upgrading from FeralBool.BlazorQuery?](https://github.com/FeralBool/BlazorQueries/blob/main/docs/v1.0.0-preview.md#upgrade-an-existing-app)
 
 ## Quick start
 
-Let's show the star count for this repository. Copy [GitHubApi.cs](https://github.com/FeralBool/BlazorQueries/blob/main/docs/quick-start.md#read-the-repository) into your app. Register both services in `Program.cs` before `builder.Build()`.
+Show the star count for this repository. Create `GitHubApi.cs` next to `Program.cs`. The service reads public data without a token.
+
+```csharp
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
+
+public sealed record GitHubRepository(
+	[property: JsonPropertyName("full_name")] string Name,
+	[property: JsonPropertyName("html_url")] string Url,
+	[property: JsonPropertyName("stargazers_count")] int Stars,
+	[property: JsonPropertyName("forks_count")] int Forks);
+
+[JsonSerializable(typeof(GitHubRepository))]
+internal partial class GitHubJson : JsonSerializerContext { }
+
+public sealed class GitHubApi : IDisposable
+{
+	private readonly HttpClient _http = new();
+
+	public GitHubApi()
+	{
+		if (!OperatingSystem.IsBrowser())
+		{
+			_http.DefaultRequestHeaders.UserAgent.ParseAdd("BlazorQueries/1.0");
+		}
+	}
+
+	public async Task<GitHubRepository> GetRepositoryAsync(string fullName, CancellationToken ct)
+	{
+		var url = $"https://api.github.com/repos/{fullName}";
+		return await _http.GetFromJsonAsync(url, GitHubJson.Default.GitHubRepository, ct)
+			?? throw new HttpRequestException("GitHub returned an empty repository.");
+	}
+
+	public void Dispose() => _http.Dispose();
+}
+```
+
+In `Program.cs`, put the `using` directive with the other imports. Add the two registration calls before `builder.Build()`.
 
 ```csharp
 using BlazorQueries;
@@ -34,14 +65,14 @@ builder.Services.AddBlazorQueries();
 builder.Services.AddScoped<GitHubApi>();
 ```
 
-Add these lines to `_Imports.razor` in the folder that contains your query components.
+Create or update `Components/Pages/_Imports.razor` on Server or `Pages/_Imports.razor` in standalone WebAssembly. These directives apply to every component in that folder and its subfolders.
 
 ```razor
 @using BlazorQueries
 @inherits QueryComponentBase
 ```
 
-Create `RepositoryStats.razor` in that folder and open `/repository` with interactivity enabled.
+Create `RepositoryStats.razor` in that folder. On Server, add `@rendermode InteractiveServer` below `@page` unless the app already uses global interactivity. Static rendering alone leaves the page at **Loading repository…**.
 
 ```razor
 @page "/repository"
@@ -58,8 +89,11 @@ Create `RepositoryStats.razor` in that folder and open `/repository` with intera
 }
 @if (Repo.IsError)
 {
-	<button @onclick="Repo.RefetchAsync">Retry</button>
+	<p role="alert">Could not load the latest count.</p>
 }
+<button disabled="@Repo.IsFetching" @onclick="Repo.RefetchAsync">
+	@(Repo.IsFetching ? "Fetching…" : Repo.IsError ? "Retry" : "Refresh")
+</button>
 
 @code
 {
@@ -70,7 +104,11 @@ Create `RepositoryStats.razor` in that folder and open `/repository` with intera
 }
 ```
 
-`UseQuery` passes the repository name from the key to `GetRepositoryAsync`. Read `Repo` in the markup to subscribe. If a refresh fails, the last star count stays visible beside **Retry**.
+Open `/repository`. After the first interactive render, `UseQuery` passes the repository name to `GetRepositoryAsync`. You should see the repository link and star count. Select **Refresh** to request the latest count. If GitHub returns an error, the previous count stays visible beside **Retry**.
+
+Put two `<RepositoryStats />` elements on another interactive page in the same folder. Reload that page with a breakpoint on the HTTP call. Both components share one pending request. A refresh in either component updates both.
+
+By default, cached results become stale immediately. A new subscriber can refresh stale data. Rerendering the same component alone makes no request. The [quick start](https://github.com/FeralBool/BlazorQueries/blob/main/docs/quick-start.md#show-the-repository) shows how to reuse results for a minute.
 
 ## Guides
 

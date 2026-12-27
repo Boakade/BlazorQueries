@@ -136,8 +136,8 @@ Build-Examples "$Work/Contract" @{
     'Read.cs' = $api[10]
 }
 $readmePath = $Baseline ? "$Root/README.md" : "$env:NUGET_PACKAGES/blazorqueries/$Version/README.md"
-$readme = Read-Blocks $readmePath 3
 if ($Baseline) {
+    $registration, $imports, $page = Read-Blocks $readmePath 3
     $guideDirectory = "$Work/Todos"
     $component = 'TodoList.razor'
     $guide = Read-Examples 'todos.md' @{
@@ -146,6 +146,7 @@ if ($Baseline) {
         'Display and add todos' = $component
     }
 } else {
+    $service, $registration, $imports, $page = Read-Blocks $readmePath 4
     $guideDirectory = "$Work/QuickStart"
     $component = 'RepositoryStats.razor'
     $guide = Read-Examples 'quick-start.md' @{
@@ -153,11 +154,15 @@ if ($Baseline) {
         'Register the services' = 'Program.cs'
         'Show the repository' = $component
     }
+    if ($guide['GitHubApi.cs'].ReplaceLineEndings() -cne $service.ReplaceLineEndings()) {
+        throw 'The packaged README and quick start use different GitHub services.'
+    }
 }
-$guide['_Imports.razor'] = $readme[1]
+$guide['_Imports.razor'] = $imports
 $readmeFiles = $guide.Clone()
-$readmeFiles['Program.cs'] = $readme[0]
-$readmeFiles[$component] = $readme[2]
+if (!$Baseline) { $readmeFiles['GitHubApi.cs'] = $service }
+$readmeFiles['Program.cs'] = $registration
+$readmeFiles[$component] = $page
 Build-Examples "$Work/Readme" $readmeFiles
 Build-Examples $guideDirectory $guide
 if ($Baseline) {

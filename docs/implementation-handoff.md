@@ -53,7 +53,7 @@ For changes to the render boundary, repeat the [suppression, failure, disposal, 
 
 Run the [package checks](../tests/PackageConsumers/README.md) with fresh consumer apps. Keep the validation directory printed by the script.
 
-- Inspect the package, symbols and dependencies. Compare [preview additions](../src/BlazorQueries/PublicAPI.Unshipped.txt) with the [shipped signatures](../src/BlazorQueries/PublicAPI.Shipped.txt).
+- Inspect the package, symbols and dependencies. Compare [pending changes](../src/BlazorQueries/PublicAPI.Unshipped.txt) with the [1.0.0 signatures](../src/BlazorQueries/PublicAPI.Shipped.txt).
 - Check the [example mappings](../tests/PackageConsumers/Examples.ps1) when changing Markdown headings or code fences. The compiler must reject a wrong result type and group arguments to `GetData` and `SetData`.
 - Confirm that Interactive Server and trimmed WebAssembly use the same package. Check a cold profile load for one request and compare JavaScript requests with the plain app.
 - Verify that two server circuits can display different results for the same key.

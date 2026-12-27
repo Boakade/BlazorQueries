@@ -1,6 +1,6 @@
 # BlazorQueries API reference
 
-Version `1.0.0-preview.1` uses the `BlazorQueries` namespace. Start with the [quick start](quick-start.md) for a working page or [important defaults](important-defaults.md) for cache behavior. The snippets below use the [directory models and service](blazor-examples.md#shared-application-types).
+Version `1.0.0` uses the `BlazorQueries` namespace. [Upgrade an existing app](v1.0.0-preview.md#upgrade-an-existing-app) or follow the [quick start](quick-start.md) for a working page. The snippets below use the [directory models and service](blazor-examples.md#shared-application-types).
 
 | Goal | API |
 | --- | --- |
@@ -105,6 +105,8 @@ With `using BlazorQueries;` in `Program.cs`, the default registration is one cal
 ```csharp
 builder.Services.AddBlazorQueries();
 ```
+
+`QueryComponentBase` requires the built-in scoped client. If you register a replacement or decorator as `IQueryClient`, component activation throws `InvalidOperationException`. Put application-specific HTTP logic in the service you pass to `UseQuery`.
 
 The following directives in the pages folder's `_Imports.razor` give components in that folder and its subfolders access to the protected query and mutation methods.
 
@@ -223,7 +225,7 @@ For a component, pass a separate `QueryOptions` to override freshness or keep pr
 | `TimeSpan? StaleTime` | `null` | Uses the definition's window, then the client default. Zero makes cached data immediately stale. Different components can use different windows for the same key. |
 | `bool KeepPreviousData` | `false` | Shows the previous successful result while a new argument loads without data. |
 
-Both selections must opt in and share the same name and types. Use one pager per component. Give each filter or tenant a separate component with `@key`, as in [search and paging](blazor-examples.md#search-and-paging).
+Both selections must opt in and share the same name and types. Use one pager per component. The library cannot tell a page change from a filter or identity change. Include the user, tenant, and filter in the query key and in the component's `@key`. Include the page number only in the query key. See [search and paging](blazor-examples.md#search-and-paging).
 
 The placeholder never enters the new key's cache. It disappears on failure, branch removal, or `Clear()`. The old page can still have a cached value after the new page fails.
 

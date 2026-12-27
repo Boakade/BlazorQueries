@@ -1,14 +1,1 @@
 #nullable enable
-BlazorQueries.MutationOptions<TInput>.InvalidateFor(System.Func<TInput, BlazorQueries.QueryTarget!>! selectTarget) -> BlazorQueries.MutationOptions<TInput>!
-BlazorQueries.QueryClientExtensions
-BlazorQueries.QueryComponentBase.UseMutationWithCacheUpdate<TInput, TResult>(System.Func<TInput, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>!>! execute, System.Func<TInput, BlazorQueries.QueryKey<TResult>!>! resultKey, System.Action<BlazorQueries.MutationOptions<TInput>!>? configure = null) -> BlazorQueries.MutationResult<TInput, TResult>!
-BlazorQueries.QueryComponentBase.UseQuery<T>(BlazorQueries.QueryOptions<T>! query, BlazorQueries.QueryOptions? options) -> BlazorQueries.QueryResult<T>!
-BlazorQueries.QueryComponentBase.UseQuery<T>(BlazorQueries.QueryOptions<T>! query) -> BlazorQueries.QueryResult<T>!
-BlazorQueries.QueryOptions<T>
-BlazorQueries.QueryOptions<T>.Key.get -> BlazorQueries.QueryKey<T>!
-static BlazorQueries.QueryClientExtensions.FetchAsync<T>(this BlazorQueries.IQueryClient! client, BlazorQueries.QueryOptions<T>! query, System.TimeSpan? staleTime = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<T>!
-static BlazorQueries.QueryClientExtensions.PrefetchAsync<T>(this BlazorQueries.IQueryClient! client, BlazorQueries.QueryOptions<T>! query, System.TimeSpan? staleTime = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task!
-static BlazorQueries.QueryOptions.Create<T>(BlazorQueries.QueryKey<T>! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, System.TimeSpan staleTime) -> BlazorQueries.QueryOptions<T>!
-static BlazorQueries.QueryOptions.Create<T>(BlazorQueries.QueryKey<T>! key, System.Func<System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch) -> BlazorQueries.QueryOptions<T>!
-static BlazorQueries.QueryOptions.Create<TArg, T>(BlazorQueries.QueryKey<TArg, T>! key, System.Func<TArg, System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch, System.TimeSpan staleTime) -> BlazorQueries.QueryOptions<T>!
-static BlazorQueries.QueryOptions.Create<TArg, T>(BlazorQueries.QueryKey<TArg, T>! key, System.Func<TArg, System.Threading.CancellationToken, System.Threading.Tasks.Task<T>!>! fetch) -> BlazorQueries.QueryOptions<T>!
