@@ -6,9 +6,17 @@ namespace Shared;
 
 public static class Registration
 {
-    public static void AddDirectory(this IServiceCollection services)
+    public static void AddDirectory(this IServiceCollection services, bool useDefaultFreshness)
     {
-        services.AddBlazorQuery(options => options.StaleTime = TimeSpan.FromMinutes(1));
+        if (useDefaultFreshness)
+        {
+            services.AddBlazorQuery();
+        }
+        else
+        {
+            services.AddBlazorQuery(options => options.StaleTime = TimeSpan.FromMinutes(1));
+        }
+
         services.AddScoped<DirectoryPages.UserApi>();
         services.AddProbe();
     }

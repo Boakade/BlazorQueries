@@ -1,6 +1,6 @@
 # Directory sample and lifecycle tests
 
-Interactive Server and standalone WebAssembly share the same [Razor pages](Shared/DirectoryPages) and use the [library](../../src/FeralBool.BlazorQuery) through a project reference. The sample registers a one-minute freshness window. Its profile uses a [code-behind property](Shared/DirectoryPages/UserDetails.razor.cs), and its directory and pager use Razor locals. [Folder imports](Shared/DirectoryPages/_Imports.razor) set the component base once.
+Interactive Server and standalone WebAssembly share the same [Razor pages](Shared/DirectoryPages) and use the [library](../../src/FeralBool.BlazorQuery) through a project reference. The sample registers a one-minute freshness window so it can reuse the completed prefetch when the profile opens. The library defaults to zero so a later prefetch or a new profile observer checks for current data. Its profile uses a [code-behind property](Shared/DirectoryPages/UserDetails.razor.cs), and its directory and pager use Razor locals. [Folder imports](Shared/DirectoryPages/_Imports.razor) set the component base once.
 
 ## Try the directory
 
@@ -43,7 +43,7 @@ npm ci --ignore-scripts
 npm test
 ```
 
-The [browser test](browser.mjs) starts and stops both apps. It runs the [directory journey](directory.mjs), the [write scenarios](mutations.mjs) and the renderer regressions. It writes screenshots, HTTP and service counts, observed keys and event logs under `artifacts/`. The tests check endpoint counts after double submission and overlapping invalidation. They expect HTTP 400 for a rejected rename and HTTP 503 for simulated read failures.
+The [browser test](browser.mjs) starts and stops both apps. It runs the [directory journey](directory.mjs), the [write scenarios](mutations.mjs), and the renderer regressions. The [prefetch checks](prefetch.mjs) use both the sample setting and the library default. They verify the four sequential request counts in the [preview plan](../../docs/v1.0.0-preview.md#1-check-request-counts-and-lifecycle-behavior) and exercise the same policies with the first request held open until the profile attaches. It writes screenshots, HTTP and service counts, observed keys and event logs under `artifacts/`. The tests check endpoint counts after double submission and overlapping invalidation. They expect HTTP 400 for a rejected rename and HTTP 503 for simulated read failures.
 
 To check trimming, run these commands in the same folder. The driver serves the published files over loopback, starts the API and records `artifacts/Trimmed.json`.
 

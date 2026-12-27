@@ -8,12 +8,14 @@ import { chromium } from 'playwright-core';
 import { exerciseLifecycle } from './lifecycle.mjs';
 import { exerciseDirectory } from './directory.mjs';
 import { exerciseMutations } from './mutations.mjs';
+import { exercisePrefetch } from './prefetch.mjs';
 
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? 'chrome' });
 const servers = [];
 try {
     await mkdir('artifacts', { recursive: true });
     const trimmed = process.argv.includes('--trimmed');
+    const useDefaultFreshness = process.argv.includes('--default-freshness');
     const hosts = ['Server', trimmed ? 'Trimmed' : 'Wasm'];
     for (const host of hosts) {
         const port = host === 'Server' ? 5218 : 5219;
@@ -34,7 +36,11 @@ try {
                 { encoding: 'utf8' }).match(/"[^"]+"|\S+/g).map(arg => arg.replaceAll('"', ''));
         const server = spawn('dotnet', [...args, '--urls', url], {
             cwd: host, windowsHide: true,
-            env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development' }
+            env: {
+                ...process.env,
+                ASPNETCORE_ENVIRONMENT: 'Development',
+                Directory__UseDefaultFreshness: String(useDefaultFreshness)
+            }
         });
         servers.push(server);
         await new Promise((resolve, reject) => {
@@ -53,7 +59,7 @@ try {
             });
             server.on('error', reject);
         });
-        if (!trimmed) await exercise(host, url);
+        if (!trimmed) await exercise(host, url, useDefaultFreshness);
     }
 } finally {
     for (const server of servers) server.kill();
@@ -75,7 +81,7 @@ async function servePublished(request, response) {
     }
 }
 
-async function exercise(host, url) {
+async function exercise(host, url, useDefaultFreshness = false) {
     const context = await browser.newContext({ baseURL: url });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
@@ -136,6 +142,24 @@ async function exercise(host, url) {
     }
 
     try {
+        if (host === 'Wasm' && useDefaultFreshness) {
+            await page.route(url => url.pathname.startsWith('/prefetch/'), async route => {
+                const response = await route.fetch();
+                const html = await response.text();
+                const boot = '<script src="_framework/blazor.webassembly.js"';
+                assert(html.includes(boot));
+                const body = html.replace(boot + '></script>', boot + ' autostart="false"></script>\n'
+                    + '<script>Blazor.start({ environment: "DefaultFreshness" });</script>');
+                assert.notEqual(body, html);
+                await route.fulfill({ response, body });
+            });
+        }
+        await exercisePrefetch({ host, page, wait, text, logged, evidence, useDefaultFreshness });
+        assert.deepEqual(errors, []);
+        if (useDefaultFreshness) {
+            await writeFile('artifacts/' + host + '-default-freshness.json', JSON.stringify(evidence, null, 2));
+            return;
+        }
         await exerciseDirectory({ host, page, click, wait, text, evidence });
         if (host !== 'Server') {
             assert.deepEqual(requests.filter(([, url]) => url.includes('/api/users/42')).map(([status]) => status),

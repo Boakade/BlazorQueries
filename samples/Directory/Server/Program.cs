@@ -4,7 +4,7 @@ using Shared;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
-builder.Services.AddDirectory();
+builder.Services.AddDirectory(builder.Configuration.GetValue<bool>("Directory:UseDefaultFreshness"));
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri("http://127.0.0.1:5218/") });
 builder.Services.AddCors();
 builder.Services.AddScoped<CircuitHandler, ConnectionLog>();

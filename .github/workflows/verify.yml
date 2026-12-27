@@ -41,7 +41,7 @@ jobs:
         run: npm ci --prefix samples/Directory --ignore-scripts
       - name: Exercise the sample on both hosts
         working-directory: samples/Directory
-        run: node browser.mjs
+        run: npm test
       - name: Install the package test driver
         run: npm ci --prefix tests/PackageConsumers --ignore-scripts
       - name: Pack locally and test fresh consumers

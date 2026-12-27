@@ -1,0 +1,44 @@
+@page "/prefetch/{Freshness}"
+@page "/prefetch/{Freshness}/{Id:int}"
+@inherits QueryComponentBase
+@inject IUserApi Api
+@inject Probe Probe
+
+<main>
+    <h1>Profile prefetch</h1>
+    @if (Id is int id)
+    {
+        var profile = UseQuery(UserQueries.ById(id), Api.GetByIdAsync, ProfileOptions);
+        <p id="prefetch-profile">@(profile.Data?.Name ?? "Loading profile…")</p>
+        <output id="prefetch-status">@(profile.IsFetching ? "Fetching" : "Idle")</output>
+    }
+    else if (RendererInfo.IsInteractive)
+    {
+        <a href="@($"/prefetch/{Freshness}/42")"
+           @onpointerenter='() => WarmAsync("hover")'
+           @onfocus='() => WarmAsync("focus")'>User 42</a>
+    }
+    <MonitorPanel />
+</main>
+
+@code
+{
+    [Parameter] public string Freshness { get; set; } = "";
+    [Parameter] public int? Id { get; set; }
+
+    private static QueryOptions OneMinute { get; } = new() { StaleTime = TimeSpan.FromMinutes(1) };
+
+    private QueryOptions? ProfileOptions => Freshness switch
+    {
+        "minute" => OneMinute,
+        "zero" => UserQueries.AlwaysStale,
+        _ => null
+    };
+
+    private async Task WarmAsync(string action)
+    {
+        Probe.Log(action + " started");
+        await QueryClient.PrefetchAsync(UserQueries.ById(42), Api.GetByIdAsync);
+        Probe.Log(action + " completed");
+    }
+}

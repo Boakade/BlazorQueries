@@ -1,5 +1,5 @@
 {
   "private": true,
-  "scripts": { "test": "node browser.mjs" },
+  "scripts": { "test": "node browser.mjs && node browser.mjs --default-freshness" },
   "devDependencies": { "playwright-core": "1.58.2" }
 }

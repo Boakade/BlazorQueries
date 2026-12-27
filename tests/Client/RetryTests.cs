@@ -102,6 +102,24 @@ public class RetryTests
     }
 
     [Fact]
+    public async Task A_waiter_survives_navigation_and_another_callers_cancellation_during_backoff()
+    {
+        using var scope = new ClientScope(o => o.RetryCount = 1);
+        var client = scope.Client;
+        using var page = client.Observe(Key, _ => throw new HttpRequestException(), () => { }, client.GetSnapshot(Key));
+        using var cancellation = new CancellationTokenSource();
+        var survivor = client.FetchAsync(Key, (id, _) => Task.FromResult(id));
+        var leaving = client.PrefetchAsync(Key, (_, _) => throw new InvalidOperationException(), cancellation.Token);
+        page.Dispose();
+        cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => leaving);
+        Assert.False(survivor.IsCompleted);
+        scope.Clock.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(42, await survivor.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.Equal(42, client.GetData(Key));
+    }
+
+    [Fact]
     public async Task Cancellation_during_backoff_stops_retries()
     {
         using var scope = new ClientScope(o => o.RetryCount = 3);
