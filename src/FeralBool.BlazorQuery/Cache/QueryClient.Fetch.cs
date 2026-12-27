@@ -2,9 +2,10 @@ namespace FeralBool.BlazorQuery;
 
 internal sealed partial class QueryClient
 {
-    private sealed class FetchWaiter<T>(bool prefetch)
+    private sealed class FetchWaiter<T>(bool prefetch, Func<CancellationToken, Task<T>>? retryQueryFn)
     {
         internal readonly TaskCompletionSource<T> Source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal readonly Func<CancellationToken, Task<T>>? RetryQueryFn = retryQueryFn;
         internal CancellationTokenRegistration Registration;
 
         internal void Complete(T? value, Exception? error)
@@ -31,6 +32,7 @@ internal sealed partial class QueryClient
         internal Task<T> Refresh => (_refresh ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
         internal CancellationToken Token => _cancellation.Token;
         internal Func<CancellationToken, Task<T>>? QueryFn;
+        internal Func<CancellationToken, Task<T>>? SharedRetryQueryFn;
         internal HashSet<FetchWaiter<T>>? Cancelable;
         internal bool HasWaiters => HasSharedWaiter || Cancelable is { Count: > 0 };
         internal bool HasSharedWaiter;
@@ -56,6 +58,7 @@ internal sealed partial class QueryClient
                     waiter.Complete(value, error);
                 }
             }
+            ReleaseWaiters();
         }
 
         internal void Clear()
@@ -63,16 +66,22 @@ internal sealed partial class QueryClient
             _results?.TrySetCanceled();
             _refresh?.TrySetCanceled();
             FollowUpCompletion?.TrySetCanceled();
-            if (Cancelable is null)
+            if (Cancelable is not null)
             {
-                return;
+                foreach (var waiter in Cancelable)
+                {
+                    waiter.Registration.Unregister();
+                    waiter.Source.TrySetCanceled();
+                }
             }
+            ReleaseWaiters();
+        }
 
-            foreach (var waiter in Cancelable)
-            {
-                waiter.Registration.Unregister();
-                waiter.Source.TrySetCanceled();
-            }
+        private void ReleaseWaiters()
+        {
+            QueryFn = null;
+            SharedRetryQueryFn = null;
+            Cancelable = null;
         }
 
         internal void Cancel()
@@ -134,10 +143,6 @@ internal sealed partial class QueryClient
             if (entry.CurrentFetch is { } inFlight)
             {
                 currentFetch = inFlight;
-                if (settings.RetryCount > 0)
-                {
-                    currentFetch.QueryFn ??= fetch;
-                }
             }
             else if (entry.IsFresh(clock, staleTime))
             {
@@ -150,15 +155,18 @@ internal sealed partial class QueryClient
                 currentFetch = StartFetch(entry, fetch, callbacks);
                 RecordChange(entry, callbacks);
             }
+            var retryQueryFn = settings.RetryCount > 0 ? fetch : null;
+            currentFetch.QueryFn ??= retryQueryFn;
             if (token.CanBeCanceled)
             {
-                waiter = new(prefetch);
+                waiter = new(prefetch, retryQueryFn);
                 (currentFetch.Cancelable ??= []).Add(waiter);
                 result = waiter.Source.Task;
             }
             else
             {
                 currentFetch.HasSharedWaiter = true;
+                currentFetch.SharedRetryQueryFn ??= retryQueryFn;
                 result = prefetch ? currentFetch.Refresh : currentFetch.Result;
             }
         }
@@ -202,6 +210,12 @@ internal sealed partial class QueryClient
             if (entry.CurrentFetch != currentFetch || !currentFetch.Cancelable!.Remove(waiter))
             {
                 return;
+            }
+
+            if (waiter.RetryQueryFn is { } queryFn && ReferenceEquals(currentFetch.QueryFn, queryFn))
+            {
+                currentFetch.QueryFn = currentFetch.SharedRetryQueryFn ??
+                    currentFetch.Cancelable.FirstOrDefault()?.RetryQueryFn;
             }
 
             if (!currentFetch.HasWaiters && entry.GetCurrentObserver(_session) is null)
@@ -298,7 +312,6 @@ internal sealed partial class QueryClient
             }
 
             entry.CurrentFetch = null;
-            currentFetch.QueryFn = null;
             if (error is null)
             {
                 entry.Store(value!, clock);

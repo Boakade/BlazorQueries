@@ -96,7 +96,6 @@ internal sealed partial class QueryClient
             }
 
             CurrentFetch = null;
-            currentFetch.QueryFn = null;
             callbacks.Add(currentFetch.Cancel);
             if (clear)
             {

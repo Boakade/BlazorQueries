@@ -144,6 +144,23 @@ public class RetryTests
     }
 
     [Fact]
+    public async Task Retry_uses_the_remaining_cancelable_waiter()
+    {
+        using var scope = new ClientScope(o => o.RetryCount = 1);
+        var client = scope.Client;
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        var leaving = client.FetchAsync(Key, _ => throw new HttpRequestException(), first.Token);
+        var survivor = client.FetchAsync(Key, (id, _) => Task.FromResult(id), second.Token);
+
+        first.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => leaving);
+        scope.Clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(42, await survivor.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public async Task Cancellation_during_backoff_stops_retries()
     {
         using var scope = new ClientScope(o => o.RetryCount = 3);
