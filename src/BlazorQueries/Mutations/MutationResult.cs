@@ -98,7 +98,7 @@ public sealed class MutationResult<TInput, TResult>
         {
             if (request != null)
             {
-                _ = ObserveCompletionAsync(request);
+                QueryClient.ObserveCompletion(request);
             }
 
             if (key != null && !QueryClient.IsTargeted(targets, key))
@@ -118,9 +118,6 @@ public sealed class MutationResult<TInput, TResult>
         }
         return result;
     }
-
-    private static async Task ObserveCompletionAsync(Task request) =>
-        await request.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 }
 
 /// <summary>Tracks a form or action that submits a write without a response body.</summary>

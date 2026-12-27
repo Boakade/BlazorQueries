@@ -27,3 +27,14 @@ internal sealed class ClientScope : IDisposable
         _provider.Dispose();
     }
 }
+
+internal static class ObservationExtensions
+{
+    internal static QueryClient.QueryObserver<T> Observe<T>(this QueryClient client, QueryKey<T> key,
+        Func<CancellationToken, Task<T>> queryFn, Action changed, QuerySnapshot<T> rendered,
+        TimeSpan? staleTime = null)
+    {
+        client.Observe(key, queryFn, changed, rendered, out var observer, staleTime);
+        return observer;
+    }
+}

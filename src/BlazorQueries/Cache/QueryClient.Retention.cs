@@ -29,8 +29,12 @@ internal sealed partial class QueryClient
     {
         var delay = TimeSpan.FromMilliseconds(Math.Clamp(Math.Ceiling(remaining.TotalMilliseconds), 1, int.MaxValue));
         _expiryScheduled = true;
-        _expiryTimer ??= clock.CreateTimer(static state => ((QueryClient)state!).EvictExpiredEntries(),
-            this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        if (_expiryTimer is null)
+        {
+            using var flow = ExecutionContext.SuppressFlow();
+            _expiryTimer = clock.CreateTimer(static state => ((QueryClient)state!).EvictExpiredEntries(),
+                this, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
         _expiryTimer.Change(delay, Timeout.InfiniteTimeSpan);
     }
 

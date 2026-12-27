@@ -255,6 +255,7 @@ internal sealed partial class QueryClient
         for (int retry = 0; ; retry++)
         {
             T value;
+            Task<T>? request = null;
             try
             {
                 if (retry > 0)
@@ -262,12 +263,17 @@ internal sealed partial class QueryClient
                     var seconds = Math.Min(30, 1 << Math.Min(retry - 1, 5));
                     await Task.Delay(TimeSpan.FromSeconds(seconds), clock, token);
                 }
-                value = await InvokeQueryFunctionAsync(entry, currentFetch, retry == settings.RetryCount, token);
+                request = InvokeQueryFunctionAsync(entry, currentFetch, retry == settings.RetryCount, token);
+                value = await request.WaitAsync(token);
             }
             catch (Exception failure)
             {
                 if (token.IsCancellationRequested)
                 {
+                    if (request != null)
+                    {
+                        ObserveCompletion(request);
+                    }
                     return;
                 }
 
@@ -282,6 +288,15 @@ internal sealed partial class QueryClient
             SettleFetch(entry, currentFetch, value, null);
             return;
         }
+    }
+
+    internal static void ObserveCompletion(Task request)
+    {
+        using var flow = ExecutionContext.SuppressFlow();
+        _ = ObserveCompletionAsync(request);
+
+        static async Task ObserveCompletionAsync(Task task) =>
+            await task.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
     }
 
     private Task<T> InvokeQueryFunctionAsync<T>(QueryEntry<T> entry, InFlightFetch<T> currentFetch,

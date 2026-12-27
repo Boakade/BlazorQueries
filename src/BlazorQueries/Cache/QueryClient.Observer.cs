@@ -22,13 +22,13 @@ internal sealed partial class QueryClient
         }
     }
 
-    internal QueryObserver<T> Observe<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> queryFn,
-        Action changed, QuerySnapshot<T> rendered, TimeSpan? staleTime = null)
+    internal void Observe<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> queryFn,
+        Action changed, QuerySnapshot<T> rendered, out QueryObserver<T> observer, TimeSpan? staleTime = null)
     {
         var freshness = staleTime ?? settings.StaleTime;
         ArgumentOutOfRangeException.ThrowIfLessThan(freshness, TimeSpan.Zero);
         List<Action> callbacks = [];
-        var observer = new QueryObserver<T>(this, key, queryFn, changed, rendered.Session);
+        observer = new QueryObserver<T>(this, key, queryFn, changed, rendered.Session);
         lock (_gate)
         {
             ThrowIfDisposed();
@@ -48,7 +48,6 @@ internal sealed partial class QueryClient
             }
         }
         DispatchCallbacks(callbacks);
-        return observer;
     }
 
     internal sealed class QueryObserver<T>(QueryClient client, QueryKey<T> key,

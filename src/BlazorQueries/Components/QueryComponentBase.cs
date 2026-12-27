@@ -345,7 +345,7 @@ public abstract class QueryComponentBase : RenderBoundary, IDisposable
             }
             else
             {
-                binding.Observer = client.Observe(key, fetch, notify, binding.Initial, staleTime);
+                client.Observe(key, fetch, notify, binding.Initial, out binding.Observer, staleTime);
                 binding.Initial = default;
             }
         }
