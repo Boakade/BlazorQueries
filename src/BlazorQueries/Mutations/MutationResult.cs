@@ -145,9 +145,15 @@ public sealed class MutationResult<TInput>
     public Task ExecuteAsync(TInput input, CancellationToken cancellationToken = default) =>
         _mutation.ExecuteAsync(input, cancellationToken);
 
-    private static async Task<bool> AwaitWriteAsync(Task task)
+    private static Task<bool> AwaitWriteAsync(Task task)
     {
-        await task;
-        return true;
+        using var flow = ExecutionContext.SuppressFlow();
+        return CompleteAsync(task);
+
+        static async Task<bool> CompleteAsync(Task write)
+        {
+            await write.ConfigureAwait(false);
+            return true;
+        }
     }
 }
