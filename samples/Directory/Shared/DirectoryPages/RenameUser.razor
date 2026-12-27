@@ -1,0 +1,88 @@
+@inject UserApi Api
+
+<form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+    <label>Name <input required maxlength="80" @bind="Name" @bind:event="oninput" disabled="@Save.IsPending" /></label>
+    <button type="submit" disabled="@(!CanSave)">
+        @(Save.IsPending ? "Saving…" : "Save")
+    </button>
+    @if (Save.IsPending)
+    {
+        <button type="button" @onclick="() => _pending?.Cancel()">Cancel wait</button>
+    }
+</form>
+@if (_message is not null)
+{
+    <p role="@(Save.IsError ? "alert" : "status")">@_message</p>
+}
+
+@code
+{
+    [Parameter, EditorRequired] public int Id { get; set; }
+    [Parameter, EditorRequired] public string CurrentName { get; set; } = "";
+
+    private string? _draft;
+    private (string Previous, string Saved)? _confirmation;
+    private string? _message;
+    private CancellationTokenSource? _pending;
+
+    private string SavedName => _confirmation?.Saved ?? CurrentName;
+
+    private string Name
+    {
+        get => _draft ?? SavedName;
+        set => _draft = value;
+    }
+
+    private bool CanSave => !Save.IsPending && !string.IsNullOrWhiteSpace(_draft) && _draft.Trim() != SavedName;
+
+    private MutationResult<RenameRequest, Person> Save
+    {
+        get => field ??= UseMutation<RenameRequest, Person>(Api.RenameAsync, options => options
+            .Invalidate(DirectoryQueries.ById(Id))
+            .Invalidate(DirectoryQueries.All)
+            .Invalidate(DirectoryQueries.Favorites)
+            .Invalidate(DirectoryQueries.Search(new UserFilter("", 1)))
+            .Invalidate(DirectoryQueries.Searches));
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (_confirmation?.Previous != CurrentName)
+        {
+            _confirmation = null;
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!CanSave)
+        {
+            return;
+        }
+
+        _message = null;
+        using var cancellation = new CancellationTokenSource();
+        _pending = cancellation;
+        try
+        {
+            var saved = await Save.ExecuteAsync(new RenameRequest(Id, Name.Trim()), cancellation.Token);
+            _confirmation = CurrentName == saved.Name ? null : (CurrentName, saved.Name);
+            _draft = null;
+            _message = $"Saved as {saved.Name}.";
+        }
+        catch (OperationCanceledException)
+        {
+            _message = "Stopped waiting. Check the profile before saving again.";
+        }
+        catch (HttpRequestException ex)
+        {
+            _message = ex.StatusCode == System.Net.HttpStatusCode.BadRequest
+                ? "Save failed. Your edit is still here. Use 2 to 80 characters."
+                : "Save failed. Your edit is still here. Try again.";
+        }
+        finally
+        {
+            _pending = null;
+        }
+    }
+}

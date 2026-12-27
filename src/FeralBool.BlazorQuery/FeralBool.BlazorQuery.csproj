@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AnalysisLevel>10.0-recommended</AnalysisLevel>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <PackageId>FeralBool.BlazorQuery</PackageId>
+    <RepositoryUrl Condition="Exists('$(MSBuildProjectDirectory)/../../.git')">https://github.com/FeralBool/BlazorQuery</RepositoryUrl>
+    <Description>Typed queries, shared caching and mutations for Blazor WebAssembly and Interactive Server.</Description>
+    <PackageTags>blazor;webassembly;query;cache;mutations</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <DebugType>portable</DebugType>
+    <EmbedAllSources>true</EmbedAllSources>
+    <EnableSourceControlManagerQueries Condition="'$(RepositoryUrl)' == ''">false</EnableSourceControlManagerQueries>
+    <EnableSourceLink Condition="'$(RepositoryUrl)' == ''">false</EnableSourceLink>
+    <PathMap Condition="'$(RepositoryUrl)' == '' and '$(PathMap)' == ''">$(MSBuildProjectDirectory)=/_/src/FeralBool.BlazorQuery</PathMap>
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <IsTrimmable>true</IsTrimmable>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <WarningsAsErrors>$(WarningsAsErrors);RS0016;RS0017;RS0026;RS0027;RS0041</WarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+    <None Include="icon.png" Pack="true" PackagePath="/" />
+    <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.AspNetCore.Components" Version="10.0.16" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.16" />
+    <InternalsVisibleTo Include="FeralBool.BlazorQuery.Client.Tests" />
+    <InternalsVisibleTo Include="FeralBool.BlazorQuery.Directory" />
+  </ItemGroup>
+</Project>

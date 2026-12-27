@@ -1,0 +1,17 @@
+@{
+    var user = UseQuery(new QueryKey<int, string>("person", Id), Read);
+}
+<article>
+    <span>@(user.IsLoading ? "loading" : user.Data)</span>
+    @if (user.IsError)
+    {
+        <strong>failed</strong>
+    }
+    <button @onclick="user.RefetchAsync">Retry</button>
+</article>
+
+@code
+{
+    [Parameter] public int Id { get; set; }
+    [Parameter, EditorRequired] public Func<int, CancellationToken, Task<string>> Read { get; set; } = null!;
+}

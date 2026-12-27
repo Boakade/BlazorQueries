@@ -1,0 +1,330 @@
+namespace FeralBool.BlazorQuery;
+
+internal sealed partial class QueryClient
+{
+    private sealed class FetchWaiter<T>(bool prefetch)
+    {
+        internal readonly TaskCompletionSource<T> Source = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal CancellationTokenRegistration Registration;
+
+        internal void Complete(T? value, Exception? error)
+        {
+            Registration.Unregister();
+            if (error != null && !prefetch)
+            {
+                Source.TrySetException(error);
+            }
+            else
+            {
+                Source.TrySetResult(value!);
+            }
+        }
+    }
+
+    private sealed class InFlightFetch<T>(TaskCompletionSource<T>? completion) : IDisposable
+    {
+        private readonly CancellationTokenSource _cancellation = new();
+        private TaskCompletionSource<T>? _results;
+        private TaskCompletionSource<T>? _refresh = completion;
+
+        internal Task<T> Result => (_results ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        internal Task<T> Refresh => (_refresh ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+        internal CancellationToken Token => _cancellation.Token;
+        internal Func<CancellationToken, Task<T>>? QueryFn;
+        internal HashSet<FetchWaiter<T>>? Cancelable;
+        internal bool HasWaiters => HasSharedWaiter || Cancelable is { Count: > 0 };
+        internal bool HasSharedWaiter;
+        internal bool Invalidated;
+        internal TaskCompletionSource<T>? FollowUpCompletion;
+
+        internal void Complete(T? value, Exception? error = null)
+        {
+            if (error != null)
+            {
+                _results?.TrySetException(error);
+            }
+            else
+            {
+                _results?.TrySetResult(value!);
+            }
+
+            _refresh?.TrySetResult(value!);
+            if (Cancelable != null)
+            {
+                foreach (var waiter in Cancelable)
+                {
+                    waiter.Complete(value, error);
+                }
+            }
+        }
+
+        internal void Clear()
+        {
+            _results?.TrySetCanceled();
+            _refresh?.TrySetCanceled();
+            FollowUpCompletion?.TrySetCanceled();
+            if (Cancelable is null)
+            {
+                return;
+            }
+
+            foreach (var waiter in Cancelable)
+            {
+                waiter.Registration.Unregister();
+                waiter.Source.TrySetCanceled();
+            }
+        }
+
+        internal void Cancel()
+        {
+            try
+            {
+                _cancellation.Cancel();
+            }
+            finally
+            {
+                Dispose();
+            }
+        }
+
+        public void Dispose() => _cancellation.Dispose();
+    }
+
+    public Task<T> FetchAsync<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
+        CancellationToken cancellationToken = default) =>
+        FetchCoreAsync(key, fetch, prefetch: false, cancellationToken);
+
+    public Task<T> FetchAsync<TArg, T>(QueryKey<TArg, T> key, Func<TArg, CancellationToken, Task<T>> fetch,
+        CancellationToken cancellationToken = default) where TArg : notnull
+    {
+        ArgumentNullException.ThrowIfNull(fetch);
+        return FetchAsync(key, ct => fetch(key.Argument, ct), cancellationToken);
+    }
+
+    public Task PrefetchAsync<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
+        CancellationToken cancellationToken = default) =>
+        FetchCoreAsync(key, fetch, prefetch: true, cancellationToken);
+
+    public Task PrefetchAsync<TArg, T>(QueryKey<TArg, T> key, Func<TArg, CancellationToken, Task<T>> fetch,
+        CancellationToken cancellationToken = default) where TArg : notnull
+    {
+        ArgumentNullException.ThrowIfNull(fetch);
+        return PrefetchAsync(key, ct => fetch(key.Argument, ct), cancellationToken);
+    }
+
+    private Task<T> FetchCoreAsync<T>(QueryKey<T> key, Func<CancellationToken, Task<T>> fetch,
+        bool prefetch, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(fetch);
+        if (token.IsCancellationRequested)
+        {
+            return Task.FromCanceled<T>(token);
+        }
+
+        QueryEntry<T> entry;
+        InFlightFetch<T> currentFetch;
+        FetchWaiter<T>? waiter = null;
+        Task<T> result;
+        List<Action>? callbacks = null;
+        lock (_gate)
+        {
+            ThrowIfDisposed();
+            entry = GetOrCreate(key);
+            if (entry.CurrentFetch is { } inFlight)
+            {
+                currentFetch = inFlight;
+                if (settings.RetryCount > 0)
+                {
+                    currentFetch.QueryFn ??= fetch;
+                }
+            }
+            else if (entry.IsFresh(clock, settings.StaleTime))
+            {
+                ApplyRetentionIfUnused(entry);
+                return Task.FromResult(entry.Data!);
+            }
+            else
+            {
+                callbacks = [];
+                currentFetch = StartFetch(entry, fetch, callbacks);
+                RecordChange(entry, callbacks);
+            }
+            if (token.CanBeCanceled)
+            {
+                waiter = new(prefetch);
+                (currentFetch.Cancelable ??= []).Add(waiter);
+                result = waiter.Source.Task;
+            }
+            else
+            {
+                currentFetch.HasSharedWaiter = true;
+                result = prefetch ? currentFetch.Refresh : currentFetch.Result;
+            }
+        }
+
+        if (waiter != null)
+        {
+            RegisterCancellation(entry, currentFetch, waiter, token);
+        }
+
+        if (callbacks != null)
+        {
+            DispatchCallbacks(callbacks);
+        }
+
+        return result;
+    }
+
+    private void RegisterCancellation<T>(QueryEntry<T> entry, InFlightFetch<T> currentFetch,
+        FetchWaiter<T> waiter, CancellationToken token)
+    {
+        var registration = token.Register(() => CancelWait(entry, currentFetch, waiter, token));
+        lock (_gate)
+        {
+            if (waiter.Source.Task.IsCompleted)
+            {
+                registration.Unregister();
+            }
+            else
+            {
+                waiter.Registration = registration;
+            }
+        }
+    }
+
+    private void CancelWait<T>(QueryEntry<T> entry, InFlightFetch<T> currentFetch,
+        FetchWaiter<T> waiter, CancellationToken token)
+    {
+        List<Action> callbacks = [];
+        lock (_gate)
+        {
+            if (entry.CurrentFetch != currentFetch || !currentFetch.Cancelable!.Remove(waiter))
+            {
+                return;
+            }
+
+            if (!currentFetch.HasWaiters && entry.GetCurrentObserver(_session) is null)
+            {
+                entry.Stop(callbacks);
+                RecordChange(entry, callbacks);
+                ApplyRetentionIfUnused(entry);
+            }
+        }
+        try
+        {
+            DispatchCallbacks(callbacks);
+        }
+        finally
+        {
+            waiter.Source.TrySetCanceled(token);
+        }
+    }
+
+    private InFlightFetch<T> StartFetch<T>(QueryEntry<T> entry, Func<CancellationToken, Task<T>> queryFn,
+        List<Action> callbacks, TaskCompletionSource<T>? completion = null)
+    {
+        entry.UnusedSince = null;
+        entry.Dormant = false;
+        var currentFetch = new InFlightFetch<T>(completion) { QueryFn = queryFn };
+        entry.CurrentFetch = currentFetch;
+        var token = currentFetch.Token;
+        callbacks.Add(() => _ = ExecuteFetchAsync(entry, currentFetch, token));
+        return currentFetch;
+    }
+
+    private async Task ExecuteFetchAsync<T>(QueryEntry<T> entry, InFlightFetch<T> currentFetch, CancellationToken token)
+    {
+        for (int retry = 0; ; retry++)
+        {
+            T value;
+            try
+            {
+                if (retry > 0)
+                {
+                    var seconds = Math.Min(30, 1 << Math.Min(retry - 1, 5));
+                    await Task.Delay(TimeSpan.FromSeconds(seconds), clock, token);
+                }
+                value = await InvokeQueryFunctionAsync(entry, currentFetch, retry == settings.RetryCount, token);
+            }
+            catch (Exception failure)
+            {
+                if (token.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                if (retry < settings.RetryCount)
+                {
+                    continue;
+                }
+
+                SettleFetch(entry, currentFetch, default, failure);
+                return;
+            }
+            SettleFetch(entry, currentFetch, value, null);
+            return;
+        }
+    }
+
+    private Task<T> InvokeQueryFunctionAsync<T>(QueryEntry<T> entry, InFlightFetch<T> currentFetch,
+        bool finalAttempt, CancellationToken token)
+    {
+        Func<CancellationToken, Task<T>> queryFn;
+        lock (_gate)
+        {
+            if (entry.CurrentFetch != currentFetch)
+            {
+                throw new OperationCanceledException(token);
+            }
+            // Retries of observed reads use a surviving component's latest delegate.
+            queryFn = currentFetch.QueryFn ?? entry.GetCurrentObserver(_session)!.QueryFn;
+            if (finalAttempt || !currentFetch.HasWaiters)
+            {
+                currentFetch.QueryFn = null;
+            }
+        }
+        return queryFn(token);
+    }
+
+    private void SettleFetch<T>(QueryEntry<T> entry, InFlightFetch<T> currentFetch, T? value, Exception? error)
+    {
+        List<Action> callbacks = [];
+        lock (_gate)
+        {
+            if (entry.CurrentFetch != currentFetch)
+            {
+                return;
+            }
+
+            entry.CurrentFetch = null;
+            currentFetch.QueryFn = null;
+            if (error is null)
+            {
+                entry.Store(value!, clock);
+            }
+            else
+            {
+                entry.Error = error;
+            }
+
+            entry.Invalidated = currentFetch.Invalidated;
+
+            if (currentFetch.Invalidated && entry.GetCurrentObserver(_session) is { } observer)
+            {
+                StartFetch(entry, observer.QueryFn, callbacks, currentFetch.FollowUpCompletion);
+            }
+            else
+            {
+                currentFetch.FollowUpCompletion?.TrySetResult(default!);
+            }
+
+            RecordChange(entry, callbacks);
+            entry.SettledRevision = entry.Revision;
+            ApplyRetentionIfUnused(entry);
+            currentFetch.Complete(value, error);
+        }
+        currentFetch.Dispose();
+        DispatchCallbacks(callbacks);
+    }
+}

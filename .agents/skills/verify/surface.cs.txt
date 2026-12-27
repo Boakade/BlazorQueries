@@ -1,0 +1,87 @@
+// Compile-only declarations for the proposed API. Never ship or run this file.
+using System.Diagnostics.CodeAnalysis;
+using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FeralBool.BlazorQuery;
+
+public abstract class QueryTarget
+{
+    private protected QueryTarget() { }
+    public string Name => throw new NotSupportedException();
+}
+
+public class QueryKey<T> : QueryTarget
+{
+    public QueryKey(string name) => throw new NotSupportedException();
+}
+
+public sealed class QueryKey<TArg, T> : QueryKey<T> where TArg : notnull
+{
+    public QueryKey(string name, TArg argument) : base(name) => throw new NotSupportedException();
+    public TArg Argument => throw new NotSupportedException();
+}
+
+public sealed class QueryGroup : QueryTarget
+{
+    public QueryGroup(string name) => throw new NotSupportedException();
+}
+
+public static class BlazorQueryServiceCollectionExtensions
+{
+    /* registration */
+}
+
+public interface IQueryClient
+{
+    /* client */
+}
+
+public abstract class QueryComponentBase : ComponentBase
+{
+    protected IQueryClient QueryClient => throw new NotSupportedException();
+    /* observers */
+    /* mutations */
+}
+
+public sealed class QueryOptions
+{
+    public TimeSpan? StaleTime { get; init; }
+    public bool KeepPreviousData { get; init; }
+}
+
+public sealed class QueryResult<T>
+{
+    public T? Data => throw new NotSupportedException();
+    public bool HasData => throw new NotSupportedException();
+    public bool TryGetData([MaybeNullWhen(false)] out T value) => throw new NotSupportedException();
+    public Exception? Error => throw new NotSupportedException();
+    public bool IsError => throw new NotSupportedException();
+    public bool IsFetching => throw new NotSupportedException();
+    public bool IsLoading => throw new NotSupportedException();
+    public bool IsStale => throw new NotSupportedException();
+    public bool IsPlaceholderData => throw new NotSupportedException();
+    public DateTimeOffset? UpdatedAt => throw new NotSupportedException();
+    public Task RefetchAsync() => throw new NotSupportedException();
+}
+
+public sealed class MutationOptions<TInput>
+{
+    public MutationOptions<TInput> Invalidate(QueryTarget target) => throw new NotSupportedException();
+}
+
+public sealed class MutationResult<TInput>
+{
+    public bool IsPending => throw new NotSupportedException();
+    public bool IsError => throw new NotSupportedException();
+    public Exception? Error => throw new NotSupportedException();
+    public Task ExecuteAsync(TInput input, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+}
+
+public sealed class MutationResult<TInput, TResult>
+{
+    public bool IsPending => throw new NotSupportedException();
+    public bool IsError => throw new NotSupportedException();
+    public Exception? Error => throw new NotSupportedException();
+    public Task<TResult> ExecuteAsync(TInput input, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+}

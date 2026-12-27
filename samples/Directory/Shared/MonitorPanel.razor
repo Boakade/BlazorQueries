@@ -1,0 +1,66 @@
+@implements IDisposable
+@inject Probe Probe
+
+<aside>
+    <h2>Requests <output id="requests">@Probe.Requests.Count</output></h2>
+    @foreach (var request in Probe.Requests)
+    {
+        <p id="request-@request.Number">
+            #@request.Number for @request.Id
+            @if (request.Token.IsCancellationRequested)
+            {
+                <span>canceled</span>
+            }
+            @if (!request.Reply.Task.IsCompleted)
+            {
+                <button @onclick="() => Probe.Finish(request, false)">Release</button>
+                <button @onclick="() => Probe.Finish(request, true)">Reject</button>
+                @if (RendererInfo.Name == "Server")
+                {
+                    <button @onclick="() => Probe.ReleaseOnDisconnect = request">
+                        @(Probe.ReleaseOnDisconnect == request ? "Armed" : "Release on disconnect")
+                    </button>
+                }
+            }
+        </p>
+    }
+    <h2>Observers <output id="observers">@Probe.Observers.Count</output></h2>
+    <div id="keys">@string.Join(",", Probe.Observers.Select(x => x.Id).Order())</div>
+    <details>
+        <summary>Event log</summary>
+        <pre id="events">@string.Join("\n", Probe.Events)</pre>
+    </details>
+</aside>
+
+@code
+{
+    private bool _queued;
+    private bool _disposed;
+
+    protected override void OnInitialized() => Probe.Changed += Update;
+
+    private void Update()
+    {
+        if (_queued)
+        {
+            return;
+        }
+
+        _queued = true;
+        _ = InvokeAsync(async () =>
+        {
+            await Task.Yield();
+            _queued = false;
+            if (!_disposed)
+            {
+                StateHasChanged();
+            }
+        });
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Probe.Changed -= Update;
+    }
+}

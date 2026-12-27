@@ -1,0 +1,33 @@
+@inject IUserApi Api
+
+<section id="branches">
+    @foreach (var id in _reversed ? new[] { 44, 42 } : new[] { 42, 44 })
+    {
+        if (_hidden.Contains(id))
+        {
+            continue;
+        }
+
+        var query = UseQuery(UserQueries.ById(id), ct => Api.GetByIdAsync(id, ct), UserQueries.AlwaysStale);
+        <p>@(query.Data?.Name ?? $"Loading {id}")</p>
+        <button @onclick="() => Hide(id, query)">Hide @id</button>
+    }
+    <button @onclick="() => _reversed = !_reversed">Reverse</button>
+    @if (_old != null)
+    {
+        <button @onclick="_old.RefetchAsync">Retry hidden result</button>
+    }
+</section>
+
+@code
+{
+    private bool _reversed;
+    private readonly HashSet<int> _hidden = [];
+    private QueryResult<UserDto>? _old;
+
+    private void Hide(int id, QueryResult<UserDto> query)
+    {
+        _hidden.Add(id);
+        _old = query;
+    }
+}

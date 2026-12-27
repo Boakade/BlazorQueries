@@ -1,0 +1,57 @@
+@inject UserApi Api
+
+@{
+    var results = UseQuery(DirectoryQueries.Search(new UserFilter(Term, _number)),
+        SearchAsync, new QueryOptions { KeepPreviousData = true });
+}
+
+@if (results.IsLoading)
+{
+    <p role="status">Loading page @_number…</p>
+}
+@if (results.TryGetData(out var matches))
+{
+    @if (results.IsPlaceholderData)
+    {
+        <p role="status">Showing previous results while page @_number loads…</p>
+    }
+    else
+    {
+        <p id="page-number">Page @_number</p>
+    }
+    @if (matches.Items.Length == 0)
+    {
+        <p>No matches.</p>
+    }
+    <ul id="matches">
+        @foreach (var person in matches.Items)
+        {
+            <li @key="person.Id"><a href="@($"/directory/{person.Id}")">@person.Name</a></li>
+        }
+    </ul>
+    <button disabled="@(!matches.HasNext || results.IsPlaceholderData)" @onclick="() => _number++">Next</button>
+}
+@if (results.IsError)
+{
+    <p role="alert">Could not load page @_number.</p>
+    <button @onclick="results.RefetchAsync">Retry</button>
+}
+<button disabled="@(_number == 1 || results.IsPlaceholderData)" @onclick="() => _number--">Previous</button>
+
+@code
+{
+    [Parameter, EditorRequired] public string Term { get; set; } = "";
+    [Parameter] public Task? Pause { get; set; }
+
+    private int _number = 1;
+
+    private async Task<UserPage> SearchAsync(UserFilter filter, CancellationToken ct)
+    {
+        if (Pause is { } pause)
+        {
+            await pause.WaitAsync(ct);
+        }
+
+        return await Api.SearchAsync(filter, ct);
+    }
+}

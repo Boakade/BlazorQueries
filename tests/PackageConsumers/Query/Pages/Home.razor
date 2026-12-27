@@ -1,0 +1,8 @@
+@page "/"
+@inject Profiles Api
+
+@{
+    var profile = UseQuery(new QueryKey<int, string>("profile", 42), Api.LoadAsync);
+}
+<h1>@(profile.IsLoading ? "Loading" : profile.Data)</h1>
+<output id="calls">@Api.Calls</output>

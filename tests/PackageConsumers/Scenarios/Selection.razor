@@ -1,0 +1,53 @@
+@page "/selection"
+
+@{
+    var pageKey = new QueryKey<int, string>("pages", _page);
+    var rows = UseQuery(pageKey, LoadPageAsync, new() { KeepPreviousData = true });
+    var user = UseQuery(Team, _ => Task.FromResult(1));
+}
+<output id="rows">@(rows.IsPlaceholderData ? "previous" : "current") @rows.Data</output>
+<output id="cache">@(QueryClient.GetData(pageKey) ?? "miss")</output>
+<button @onclick="() => _page++">Page</button>
+<button @onclick="Resolve">Resolve</button>
+<button @onclick="() => QueryClient.SetData(Team, 2)">Change</button>
+@if (user.HasData)
+{
+    var team = UseQuery(new QueryKey<int, string>("team", user.Data), LabelAsync);
+    <output id="team">@team.Data</output>
+}
+@foreach (var id in _ids)
+{
+    var item = UseQuery(new QueryKey<int, string>("item", id), LabelAsync);
+    <span class="item">@item.Data</span>
+}
+<button @onclick="() => Array.Reverse(_ids)">Reverse</button>
+<button @onclick="() => _ids = _ids.Skip(1).ToArray()">Hide</button>
+<button @onclick="RefreshAsync">Refresh</button>
+<output id="labels">@_labels</output>
+<output id="completed">@_completed</output>
+
+@code
+{
+    private static readonly QueryKey<int> Team = new("user.team");
+    private readonly TaskCompletionSource<string> _next = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _page = 1;
+    private int[] _ids = [3, 4];
+    private int _labels, _completed;
+
+    private Task<string> LoadPageAsync(int id, CancellationToken token) =>
+        id == 1 ? Task.FromResult("one") : _next.Task;
+
+    private Task<string> LabelAsync(int id, CancellationToken token)
+    {
+        _labels++;
+        return Task.FromResult($"id-{id}");
+    }
+
+    private void Resolve() => _next.SetResult("two");
+
+    private async Task RefreshAsync()
+    {
+        await QueryClient.InvalidateAsync(new QueryGroup("item"));
+        _completed++;
+    }
+}

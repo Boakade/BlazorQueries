@@ -1,0 +1,80 @@
+@page "/control"
+@page "/users/{Id:int}"
+@inject NavigationManager Navigation
+
+<main>
+    <article>
+        <h1>Profile experiment</h1>
+        <nav>
+            <a href="/">Directory</a>
+            <a href="/control">Plain control</a>
+            <a href="/users/42">User 42</a>
+            <a href="/users/43">User 43</a>
+            <a href="/lifecycle">Lifecycle tests</a>
+        </nav>
+        <button @onclick="Run" disabled="@(_remaining > 0)">Render 100 times</button>
+        <output id="tick">@_tick</output>
+        @if (Navigation.ToBaseRelativePath(Navigation.Uri) == "control")
+        {
+            <Plain Tick="_tick" />
+        }
+        else
+        {
+            <p id="selection">Selected @(_selection ?? Id)</p>
+            <button @onclick="() => _visible = !_visible">Toggle profile</button>
+            <button @onclick="() => _duplicate = !_duplicate">Toggle second</button>
+            <button @onclick="() => _mounted = !_mounted">Toggle mount</button>
+            <button @onclick="() => _branches = !_branches">Toggle branches</button>
+            <button @onclick="BurstAsync">Select 43 then 44</button>
+            @if (_mounted)
+            {
+                <ProfilePanel Id="@(_selection ?? Id)" Tick="_tick" Visible="_visible" />
+            }
+            @if (_duplicate)
+            {
+                <ProfilePanel Id="@(_selection ?? Id)" Tick="_tick" Visible="true" />
+            }
+            @if (_branches)
+            {
+                <Branches />
+            }
+        }
+    </article>
+    <MonitorPanel />
+</main>
+
+@code
+{
+    [Parameter] public int Id { get; set; } = 42;
+
+    private int _tick;
+    private int _remaining;
+    private bool _mounted = true;
+    private bool _visible = true;
+    private bool _duplicate;
+    private bool _branches;
+    private int? _selection;
+
+    protected override void OnParametersSet() => _selection = null;
+
+    private async Task BurstAsync()
+    {
+        _selection = 43;
+        await Task.Yield();
+        _selection = 44;
+    }
+
+    private void Run() => _remaining = 100;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (_remaining == 0)
+        {
+            return;
+        }
+
+        _remaining--;
+        _tick++;
+        StateHasChanged();
+    }
+}

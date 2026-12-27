@@ -1,0 +1,66 @@
+@page "/cache"
+@using Microsoft.Extensions.DependencyInjection
+
+<button @onclick="CheckAsync" disabled="@(!RendererInfo.IsInteractive)">Check</button>
+<output id="checks">@_result</output>
+
+@code
+{
+    private string? _result;
+
+    private sealed class Clock : TimeProvider
+    {
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        public TimeSpan Time { get; set; }
+        public override long GetTimestamp() => Time.Ticks;
+    }
+
+    private async Task CheckAsync()
+    {
+        var clock = new Clock();
+        using var services = new ServiceCollection()
+            .AddSingleton<TimeProvider>(clock)
+            .AddBlazorQuery(options => options.StaleTime = TimeSpan.FromMinutes(10))
+            .BuildServiceProvider(validateScopes: true);
+        using var scope = services.CreateScope();
+        var client = scope.ServiceProvider.GetRequiredService<IQueryClient>();
+        var number = new QueryKey<int>("number");
+        var flag = new QueryKey<bool>("flag");
+        var text = new QueryKey<string?>("text");
+        if (client.TryGetData(number, out _) || client.GetData(text) != null)
+        {
+            return;
+        }
+
+        client.SetData(number, 0);
+        client.SetData(flag, false);
+        client.SetData(text, null);
+        clock.Time = TimeSpan.FromMinutes(4);
+        if (!client.TryGetData(number, out var count) || count != 0 || client.GetData(number) != 0 ||
+            !client.TryGetData(flag, out var enabled) || enabled || client.GetData(flag) ||
+            !client.TryGetData(text, out var name) || name != null || client.GetData(text) != null)
+        {
+            return;
+        }
+
+        clock.Time = TimeSpan.FromMinutes(5);
+        if (client.TryGetData(number, out _) || client.TryGetData(flag, out _) || client.TryGetData(text, out _))
+        {
+            return;
+        }
+
+        var key = new QueryKey<int, int>("profile", 42);
+        client.SetData(key, 1);
+        await client.InvalidateAsync(new QueryGroup("profile"));
+        if (client.GetData(key) != 1 || await client.FetchAsync(key, (id, _) => Task.FromResult(id)) != 42)
+        {
+            return;
+        }
+
+        client.Clear();
+        if (!client.TryGetData(key, out _))
+        {
+            _result = "passed";
+        }
+    }
+}

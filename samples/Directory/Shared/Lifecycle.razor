@@ -1,0 +1,100 @@
+@page "/lifecycle"
+@inject Probe Log
+
+<main>
+    <article>
+        <h1>Renderer lifecycle</h1>
+        <nav><a href="/users/42">Profile experiment</a></nav>
+        <button @onclick="() => _frozen = !_frozen">Toggle rendering</button>
+        <button @onclick="() => _id = 43">Select 43</button>
+        <button @onclick="() => _id = 45">Select 45</button>
+        <button @onclick="() => Fail(43)">Fail during render</button>
+        <button @onclick="() => Fail(44)">Fail on second render</button>
+        <button @onclick="() => Batch(false)">Render twice</button>
+        <button @onclick="() => Batch(true)">Render twice and remove</button>
+        <button @onclick="RemoveAcrossBatchesAsync">Remove after two updates</button>
+        <output id="parent">Parent @_id</output>
+        @if (_mounted)
+        {
+            <ProbeBoundary @ref="_boundary">
+                <ChildContent>
+                    <LifecyclePanel Id="_id" Frozen="_frozen" FailAt="_failAt" Twice="_twice"
+                                    Remove="@(_remove ? Unmount : null)" />
+                </ChildContent>
+                <ErrorContent>
+                    <p role="alert">@context.Message</p>
+                    <button @onclick="Recover">Recover</button>
+                </ErrorContent>
+            </ProbeBoundary>
+        }
+        else
+        {
+            <button @onclick="Mount">Remount</button>
+        }
+    </article>
+    <MonitorPanel />
+</main>
+
+@code
+{
+    private ProbeBoundary? _boundary;
+    private int _id = 42;
+    private bool _mounted = true;
+    private bool _frozen;
+    private int? _failAt;
+    private bool _twice;
+    private bool _remove;
+
+    private void Fail(int key)
+    {
+        Batch(false);
+        _failAt = key;
+    }
+
+    private void Recover()
+    {
+        _failAt = null;
+        _twice = false;
+        _id = 44;
+        _boundary!.Recover();
+    }
+
+    private void Batch(bool dispose)
+    {
+        _id = 43;
+        _twice = true;
+        _remove = dispose;
+    }
+
+    private void Unmount()
+    {
+        _mounted = false;
+        StateHasChanged();
+    }
+
+    private async Task RemoveAcrossBatchesAsync()
+    {
+        _id = 43;
+        await Task.Yield();
+        _id = 44;
+        StateHasChanged();
+        await Task.Yield();
+        _mounted = false;
+    }
+
+    private void Mount()
+    {
+        _failAt = null;
+        _twice = _remove = false;
+        _id = 45;
+        _mounted = true;
+    }
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!_mounted)
+        {
+            Log.Log("parent acknowledged removal");
+        }
+    }
+}

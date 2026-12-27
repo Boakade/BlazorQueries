@@ -1,0 +1,68 @@
+@page "/favorites"
+@inject UserApi Api
+
+@{
+    var favorites = UseQuery(DirectoryQueries.Favorites, Api.GetFavoritesAsync);
+}
+
+<nav><a href="/">Directory</a> · <a href="/search">Search directory</a></nav>
+<h1>Favorites</h1>
+@if (favorites.IsLoading)
+{
+    <p role="status">Loading favorites…</p>
+}
+@if (favorites.TryGetData(out var rows))
+{
+    @if (rows.Length == 0)
+    {
+        <p>No favorites.</p>
+    }
+    @foreach (var person in rows)
+    {
+        <p @key="person.Id">
+            <a href="@($"/directory/{person.Id}")">@person.Name</a>
+            <button disabled="@Remove.IsPending" @onclick="() => RemoveAsync(person.Id)">Remove</button>
+        </p>
+    }
+}
+@if (favorites.IsError)
+{
+    <button @onclick="favorites.RefetchAsync">Retry favorites</button>
+}
+@if (_error is not null)
+{
+    <p role="alert">@_error</p>
+}
+
+@code
+{
+    private string? _error;
+
+    private MutationResult<int> Remove
+    {
+        get => field ??= UseMutation<int>(Api.RemoveFavoriteAsync, options => options
+            .Invalidate(DirectoryQueries.Favorites));
+    }
+
+    private async Task RemoveAsync(int id)
+    {
+        if (Remove.IsPending)
+        {
+            return;
+        }
+
+        _error = null;
+        try
+        {
+            await Remove.ExecuteAsync(id);
+        }
+        catch (OperationCanceledException)
+        {
+            _error = "Stopped waiting. Check your favorites before trying again.";
+        }
+        catch (HttpRequestException)
+        {
+            _error = "Could not remove the favorite.";
+        }
+    }
+}

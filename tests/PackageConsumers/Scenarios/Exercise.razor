@@ -1,0 +1,95 @@
+@page "/exercise/{Id:int}"
+
+@if (_visible)
+{
+    <Card Id="Id" Read="LoadAsync" />
+    @if (_second)
+    {
+        <Card Id="Id" Read="LoadAsync" />
+    }
+}
+<button @onclick="() => _second = false">Detach</button>
+<button @onclick="() => _tick++">Render</button>
+<output id="tick">@_tick</output>
+<a href="/exercise/43">Next</a>
+<button @onclick="InvalidateAsync">Invalidate</button>
+<button @onclick="SwitchAccount">Switch</button>
+<button @onclick="CheckCache">Look up</button>
+<output id="cache">@_checks @_cached</output>
+<output id="calls">@string.Join(",", _requests.Select(x => x.Id))</output>
+@foreach (var request in _requests.Where(x => !x.Reply.Task.IsCompleted))
+{
+    <button @onclick="() => Finish(request)">Finish @request.Id</button>
+    <button @onclick="() => request.Reply.SetException(new HttpRequestException())">Fail @request.Id</button>
+}
+<form @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+    <button type="submit">Save</button>
+</form>
+<button @onclick="() => _write.SetResult()">Commit</button>
+<output id="writes">@_writes</output>
+<output id="result">@_result</output>
+<output id="duplicate">@_duplicate</output>
+
+@code
+{
+    [Parameter] public int Id { get; set; }
+
+    private readonly List<(int Id, TaskCompletionSource<string> Reply)> _requests = [];
+    private readonly TaskCompletionSource _write = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private bool _visible = true;
+    private bool _second = true;
+    private int _tick, _writes, _checks;
+    private string? _cached, _result, _duplicate;
+
+    private QueryKey<int, string> Key => new("person", Id);
+
+    private MutationResult<int> Save => field ??= UseMutation<int>(RenameAsync, options =>
+        options.Invalidate(Key).Invalidate(new QueryGroup("person")));
+
+    private Task<string> LoadAsync(int id, CancellationToken token)
+    {
+        var reply = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _requests.Add((id, reply));
+        StateHasChanged();
+        return reply.Task;
+    }
+
+    private static void Finish((int Id, TaskCompletionSource<string> Reply) request) =>
+        request.Reply.SetResult($"User {request.Id}");
+
+    private Task InvalidateAsync() => QueryClient.InvalidateAsync(new QueryGroup("person"));
+
+    private void SwitchAccount()
+    {
+        _visible = false;
+        QueryClient.Clear();
+        QueryClient.SetData(Key, "new account");
+    }
+
+    private void CheckCache()
+    {
+        _checks++;
+        var value = QueryClient.GetData(Key);
+        var hit = QueryClient.TryGetData(Key, out var other);
+        _cached = value != other || hit != (value != null) ? "inconsistent" : value ?? "miss";
+    }
+
+    private Task RenameAsync(int id, CancellationToken token)
+    {
+        _writes++;
+        return _write.Task;
+    }
+
+    private async Task SubmitAsync()
+    {
+        try
+        {
+            await Save.ExecuteAsync(Id);
+            _result = "saved";
+        }
+        catch (InvalidOperationException) when (Save.IsPending)
+        {
+            _duplicate = "blocked";
+        }
+    }
+}

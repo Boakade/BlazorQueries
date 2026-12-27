@@ -1,0 +1,52 @@
+@inject IUserApi Api
+@inject Probe Log
+
+@{
+    var profile = UseQuery(UserQueries.ById(_selected), Api.GetByIdAsync, UserQueries.AlwaysStale);
+    if (FailAt == _selected)
+    {
+        throw new ProbeRenderException(_selected);
+    }
+}
+<section>
+    <p id="displayed">Panel @_selected</p>
+    <h2>@(profile.Data?.Name ?? "Loading")</h2>
+    <button disabled="@profile.IsFetching" @onclick="profile.RefetchAsync">Refresh</button>
+</section>
+@if (Twice && _selected == 43)
+{
+    <BatchStep Advance="Advance" />
+}
+else if (Twice && _selected == 44 && Remove != null)
+{
+    <BatchStep Advance="Remove" />
+}
+
+@code
+{
+    [Parameter] public int Id { get; set; }
+    [Parameter] public bool Frozen { get; set; }
+    [Parameter] public int? FailAt { get; set; }
+    [Parameter] public bool Twice { get; set; }
+    [Parameter] public Action? Remove { get; set; }
+
+    private int _selected;
+
+    protected override void OnParametersSet() => _selected = Id;
+
+    protected override bool ShouldRender()
+    {
+        if (Frozen)
+        {
+            Log.Log(FormattableString.Invariant($"skipped {_selected}"));
+        }
+
+        return !Frozen;
+    }
+
+    private void Advance()
+    {
+        _selected = 44;
+        StateHasChanged();
+    }
+}

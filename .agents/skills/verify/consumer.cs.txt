@@ -1,0 +1,42 @@
+using DirectoryApp;
+using FeralBool.BlazorQuery;
+using Microsoft.Extensions.DependencyInjection;
+
+var services = new ServiceCollection();
+services.AddBlazorQuery();
+using var provider = services.BuildServiceProvider(validateScopes: true);
+using var first = provider.CreateScope();
+using var second = provider.CreateScope();
+var client = first.ServiceProvider.GetRequiredService<IQueryClient>();
+var other = second.ServiceProvider.GetRequiredService<IQueryClient>();
+var key = UserQueries.ById(42);
+
+void Expect(bool condition, string observation)
+{
+    Console.WriteLine($"{(condition ? "PASS" : "FAIL")} {observation}");
+    if (!condition) throw new InvalidOperationException(observation);
+}
+
+Expect(client.GetData(key) is null && !client.TryGetData(key, out _), "missing profile");
+var calls = 0;
+var pending = new TaskCompletionSource<UserDto>(TaskCreationOptions.RunContinuationsAsynchronously);
+var read = client.FetchAsync(key, (id, ct) =>
+{
+    Interlocked.Increment(ref calls);
+    return pending.Task.WaitAsync(ct);
+});
+Expect(client.GetData(key) is null && !client.TryGetData(key, out _), "pending first load");
+pending.SetResult(new UserDto(42, "Ada", 7));
+var loaded = await read.WaitAsync(TimeSpan.FromSeconds(10));
+Expect(client.GetData(UserQueries.ById(42)) == loaded && calls == 1, "one fetch and equal-key cache hit");
+Expect(other.GetData(key) is null, "second scope has no profile");
+
+var count = UserQueries.UnreadCount;
+Expect(client.GetData(count) == 0 && !client.TryGetData(count, out _), "absent count");
+client.SetData(count, 0);
+Expect(client.GetData(count) == 0 && client.TryGetData(count, out var value) && value == 0, "cached zero");
+var optional = new QueryKey<UserDto?>("optional.profile");
+client.SetData(optional, null);
+Expect(client.TryGetData(optional, out var result) && result is null, "cached null");
+client.Clear();
+Expect(!client.TryGetData(key, out _) && !client.TryGetData(count, out _), "cleared profile and count");

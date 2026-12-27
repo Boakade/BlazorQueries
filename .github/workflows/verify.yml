@@ -1,0 +1,48 @@
+name: Verify
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  release-candidate:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Restore the solution
+        run: dotnet restore FeralBool.BlazorQuery.slnx
+      - name: Check C# formatting
+        run: dotnet format whitespace FeralBool.BlazorQuery.slnx --no-restore --verify-no-changes
+      - name: Check standalone consumer templates
+        run: dotnet format whitespace tests/PackageConsumers --folder --exclude tests/PackageConsumers/node_modules --verify-no-changes
+      - name: Test the convention checker
+        run: pwsh -NoProfile -File tests/VerifyConventions.Tests.ps1
+      - name: Check lambda indentation, async helpers and test analyzer rules
+        run: pwsh -NoProfile -File tests/VerifyConventions.ps1
+      - name: Build and check the reviewed public API
+        run: dotnet build FeralBool.BlazorQuery.slnx -c Release --no-restore -warnaserror -m:1
+      - name: Test the client, components and mutations
+        run: dotnet test FeralBool.BlazorQuery.slnx -c Release --no-build -m:1
+      - name: Check scoped HTTP reads and late responses
+        run: dotnet run --project samples/ClientProbe -c Release --no-build
+      - name: Install the sample browser driver
+        run: npm ci --prefix samples/Directory --ignore-scripts
+      - name: Exercise the sample on both hosts
+        working-directory: samples/Directory
+        run: node browser.mjs
+      - name: Install the package test driver
+        run: npm ci --prefix tests/PackageConsumers --ignore-scripts
+      - name: Pack locally and test fresh consumers
+        run: pwsh -NoProfile -File tests/PackageConsumers/Verify.ps1

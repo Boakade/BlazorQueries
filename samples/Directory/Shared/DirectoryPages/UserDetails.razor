@@ -1,0 +1,41 @@
+@page "/directory/{Id:int}"
+@inject UserApi Api
+
+<nav><a href="/">Directory</a> · <a href="/search">Search directory</a></nav>
+@if (Profile.IsLoading)
+{
+    <p role="status">Loading profile…</p>
+}
+@if (Profile.TryGetData(out var person))
+{
+    var team = UseQuery(DirectoryQueries.Team(person.TeamId), Api.GetTeamAsync);
+    <h1>@person.Name</h1>
+    <RenameUser @key="person.Id" Id="person.Id" CurrentName="@person.Name" />
+    @if (Profile.IsFetching)
+    {
+        <p role="status">Refreshing profile…</p>
+    }
+    @if (team.TryGetData(out var group))
+    {
+        <p>Team <strong id="team">@group.Name</strong></p>
+    }
+    else if (team.IsLoading)
+    {
+        <p role="status">Loading team…</p>
+    }
+    @if (team.IsError)
+    {
+        <button @onclick="team.RefetchAsync">Retry team</button>
+    }
+}
+@if (Profile.IsError)
+{
+    <p role="alert">@(Profile.HasData
+        ? "Refresh failed. Showing the last saved profile."
+        : "Could not load this profile.")</p>
+}
+<button disabled="@Profile.IsFetching" @onclick="Profile.RefetchAsync">
+    @(Profile.IsError ? "Retry" : "Refresh")
+</button>
+<label><input type="checkbox" @bind="Api.FailProfiles" /> Simulate profile failures</label>
+<p>Profile requests <span id="profile-calls">@Api.ProfileCalls</span></p>

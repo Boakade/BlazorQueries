@@ -1,0 +1,50 @@
+@inject IUserApi Api
+@inject Probe Probe
+
+@{
+    Probe.Log(FormattableString.Invariant($"plain 42 tick {Tick}"));
+}
+<section data-tick="@Tick">
+    @if (_person is null)
+    {
+        <p>Loading profile…</p>
+    }
+    else
+    {
+        <h2>@_person.Name</h2>
+    }
+    @if (_error)
+    {
+        <button @onclick="LoadAsync">Retry</button>
+    }
+</section>
+
+@code
+{
+    [Parameter] public int Tick { get; set; }
+
+    private UserDto? _person;
+    private bool _error;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadAsync();
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _error = false;
+            _person = await Api.GetByIdAsync(42, CancellationToken.None);
+        }
+        catch (HttpRequestException)
+        {
+            _error = true;
+        }
+    }
+}

@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/samples/">
+    <Project Path="samples/ClientProbe/ClientProbe.csproj" />
+    <Project Path="samples/Directory/Server/Server.csproj" />
+    <Project Path="samples/Directory/Shared/Shared.csproj" />
+    <Project Path="samples/Directory/Wasm/Wasm.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/FeralBool.BlazorQuery/FeralBool.BlazorQuery.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Client/Client.csproj" />
+    <Project Path="tests/Components/Components.csproj" />
+    <Project Path="tests/Mutations/Mutations.csproj" />
+  </Folder>
+</Solution>

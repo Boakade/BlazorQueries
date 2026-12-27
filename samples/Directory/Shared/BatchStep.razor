@@ -1,0 +1,6 @@
+@code
+{
+    [Parameter, EditorRequired] public required Action Advance { get; set; }
+
+    protected override void OnParametersSet() => Advance();
+}

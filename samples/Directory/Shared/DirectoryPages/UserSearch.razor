@@ -1,0 +1,32 @@
+@page "/search"
+
+<a href="/">Directory</a>
+<h1>Search directory</h1>
+<form @onsubmit="Apply" @onsubmit:preventDefault>
+    <label>Find people <input @bind="_draft" @bind:event="oninput" /></label>
+    <button type="submit">Search</button>
+</form>
+<button @onclick="TogglePause">@(_pause is null ? "Pause searches" : "Resume searches")</button>
+<DirectoryToolbar />
+<UserResults @key="_term" Term="@_term" Pause="@(_pause?.Task)" />
+
+@code
+{
+    private string _draft = "";
+    private string _term = "";
+    private TaskCompletionSource? _pause;
+
+    private void Apply() => _term = _draft.Trim();
+
+    private void TogglePause()
+    {
+        if (_pause is null)
+        {
+            _pause = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            return;
+        }
+
+        _pause.SetResult();
+        _pause = null;
+    }
+}

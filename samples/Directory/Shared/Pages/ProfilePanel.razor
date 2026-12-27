@@ -1,0 +1,35 @@
+@inject IUserApi Api
+@inject Probe Log
+
+@{
+    Log.Log(FormattableString.Invariant($"profile {Id} tick {Tick}"));
+}
+<section data-tick="@Tick">
+    @if (Visible)
+    {
+        @if (Profile.IsLoading)
+        {
+            <p role="status">Loading profile…</p>
+        }
+        @if (Profile.TryGetData(out var user))
+        {
+            <h2>@user.Name</h2>
+        }
+        @if (Profile.IsError)
+        {
+            <p role="alert">Request failed</p>
+        }
+        <button disabled="@Profile.IsFetching" @onclick="Profile.RefetchAsync">
+            @(Profile.IsError ? "Retry" : "Refresh")
+        </button>
+    }
+    else
+    {
+        <button @onclick="ReadHidden">Read hidden profile</button>
+    }
+</section>
+
+@code
+{
+    private void ReadHidden() => Log.Log(FormattableString.Invariant($"handler read {Id} = {Profile.Data?.Name}"));
+}

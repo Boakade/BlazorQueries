@@ -1,0 +1,20 @@
+@inject Probe Probe
+@inject DirectoryPages.UserApi Api
+@implements IDisposable
+
+<aside data-demo="@Api.DemoId">
+    <h2>Active queries</h2>
+    <output id="observed">@string.Join(",", Probe.Active.Select(x => x.Key.Name).Order())</output>
+    <p><button @onclick="Api.TogglePause">@(Api.Paused ? "Resume writes" : "Pause writes")</button></p>
+    <a href="/favorites">Favorites</a>
+    <p><a href="/users/42">Open lifecycle checks</a></p>
+</aside>
+
+@code
+{
+    protected override void OnInitialized() => Probe.ObserversChanged += Update;
+
+    private void Update() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Probe.ObserversChanged -= Update;
+}

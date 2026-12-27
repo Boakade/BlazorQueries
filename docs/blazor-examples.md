@@ -1,25 +1,536 @@
-# Blazor component examples
+# Build a user directory in Blazor
 
-These examples accompany the [1.0 proposal](v1.0.md) and [API reference](public-api.md). They assume interactive rendering, an existing HTTP service, and the normal Blazor imports for components, forms, and events.
+Start with the [installation instructions](../README.md#installation) if you haven't installed the package. To run a complete app with an HTTP service, use the [directory sample](../samples/Directory/README.md#try-the-directory).
 
-Set up the base class once in the pages folder. Put a query in a `.razor.cs` property or a Razor local. The component base keeps subscriptions across renders. The [directory](#directory) shows a fixed key and [user details](#user-details) follows a changing route.
+For a shorter example that includes the service implementation, see [load and update a todo list](todos.md).
 
-| I want to... | Example |
+These recipes use the same [models, keys, and service](#shared-application-types). Copy the components you need into `Components/Pages` unless a recipe specifies another folder.
+
+| Task | What to use |
 | --- | --- |
-| Show a cached name without a request | [Cache-only read](#cache-only-read) |
-| Fetch a value once in a Blazor event | [One-time read](#one-time-read) |
-| Observe a list with a fixed query | [Directory](#directory) |
-| Use a `.razor.cs` file and follow a route parameter | [User details](#user-details) |
-| Warm a detail page before navigation | [Prefetch on intent](#prefetch-on-intent) |
-| Load independent values and wait for a parent query | [Account overview](#account-overview) |
-| Filter and page without losing the previous rows | [Search and paging](#search-and-paging) |
-| Save a form and update other screens | [Rename a user](#rename-a-user) |
-| Handle a write with no response body | [Remove a favorite](#remove-a-favorite) |
-| Use an existing base class and an ordinary event handler | [Refresh from an existing component](#refresh-from-an-existing-component) |
+| [Show a list](#directory) or [follow a route parameter](#user-details) | A query property in `@code` or a partial class |
+| [Show a cached name or unread count](#cache-only-read) | `GetData` or `TryGetData` |
+| [Read once on a click](#one-time-read) | `FetchAsync` |
+| [Load a profile before navigation](#prefetch-on-intent) | `PrefetchAsync` |
+| [Wait for a team ID](#account-overview) | A query inside an `@if` block |
+| [Keep rows visible between pages](#search-and-paging) | `KeepPreviousData` |
+| [Rename a user](#rename-a-user) or [remove a favorite](#remove-a-favorite) | `UseMutation` |
+| [Refresh all searches](#refresh-from-an-existing-component) | `IQueryClient.InvalidateAsync` |
+
+## Directory
+
+Create `DirectoryPage.razor`. Read the `People` property in the markup so the component subscribes to the list. Check `IsError` separately so users can still follow the links after a failed refresh.
+
+```razor
+@page "/users"
+@inject IUserApi Api
+
+<h1>Directory</h1>
+
+@if (People.IsLoading)
+{
+	<p role="status">Loading users…</p>
+}
+@if (People.HasData)
+{
+	var rows = People.Data ?? [];
+	@if (rows.Length == 0)
+	{
+		<p>No users yet.</p>
+	}
+	<ul>
+		@foreach (var person in rows)
+		{
+			<li @key="person.Id">
+				<a href="@($"/users/{person.Id}")">@person.Name</a>
+			</li>
+		}
+	</ul>
+}
+@if (People.IsError)
+{
+	<p role="alert">Could not load the latest directory.</p>
+	<button @onclick="People.RefetchAsync">Retry</button>
+}
+
+@code
+{
+	private QueryResult<UserDto[]> People =>
+		UseQuery(UserQueries.All, Api.GetAllAsync);
+}
+```
+
+Open `/users`. An empty array shows **No users yet.** A failed request shows **Retry**.
+
+## User details
+
+Create `UserDetails.razor.cs` in the same folder as `UserDetails.razor`. Match the namespace to your app. The partial class shares the injected `Api` property with the markup.
+
+```csharp
+using FeralBool.BlazorQuery;
+using Microsoft.AspNetCore.Components;
+
+namespace DirectoryApp.Components.Pages;
+
+public partial class UserDetails
+{
+	[Parameter] public int Id { get; set; }
+
+	private QueryResult<UserDto> Profile =>
+		UseQuery(UserQueries.ById(Id), Api.GetByIdAsync);
+}
+```
+
+Read `Profile` on each render. The getter uses the current `Id`. Storing the first result in a field would keep the first user's key.
+
+In `UserDetails.razor`, use `Profile.Data is { } person` to give the non-null profile a local name. Include the [rename form](#rename-a-user) if you want to edit the profile. Otherwise omit the `RenameUser` line.
+
+```razor
+@page "/users/{Id:int}"
+@inject IUserApi Api
+
+@if (Profile.IsLoading)
+{
+	<p role="status">Loading profile…</p>
+}
+@if (Profile.Data is { } person)
+{
+	<h1>@person.Name</h1>
+	<RenameUser @key="person.Id" Id="person.Id" CurrentName="@person.Name" />
+	@if (Profile.IsFetching)
+	{
+		<span role="status">Refreshing profile…</span>
+	}
+}
+@if (Profile.IsError)
+{
+	<p role="alert">@(Profile.HasData
+		? "Refresh failed. Showing the last loaded profile."
+		: "Could not load this profile.")</p>
+}
+<button disabled="@Profile.IsFetching" @onclick="Profile.RefetchAsync">
+	@(Profile.IsError ? "Retry" : "Refresh")
+</button>
+```
+
+Navigate from `/users/42` to `/users/43` before the first request finishes. A late response for 42 cannot replace 43. The form's `@key` preserves drafts on refresh and gives each person a separate form.
+
+## Cache-only read
+
+Use `RecentUserLink.razor` to show a name from a previous visit. Fall back to the ID when the cache has no profile.
+
+```razor
+<a href="@($"/users/{Id}")">@(CachedUser?.Name ?? $"User {Id}")</a>
+
+@code
+{
+	[Parameter, EditorRequired] public int Id { get; set; }
+
+	private UserDto? CachedUser => QueryClient.GetData(UserQueries.ById(Id));
+}
+```
+
+The lookup accepts stale data. It sends no request and creates no subscription. The link picks up a new name the next time Blazor renders it.
+
+In `UnreadBadge.razor`, use the [client form of TryGetData](public-api.md#trygetdata) to distinguish zero unread messages from a missing count.
+
+```razor
+@if (QueryClient.TryGetData(UserQueries.UnreadCount, out var count))
+{
+	<span>Unread messages: @count</span>
+}
+else
+{
+	<span>Unread count unavailable</span>
+}
+```
+
+## One-time read
+
+Create `UnreadSnapshot.razor` to check the inbox on demand. `FetchAsync` reuses a fresh count or waits for a request. Later cache changes leave the displayed message alone. For a count that follows the cache, use the [account overview](#account-overview).
+
+```razor
+@inject IUserApi Api
+
+<button @onclick="CountAsync">Check unread messages</button>
+<span role="status">@_message</span>
+
+@code
+{
+	private string _message = "";
+
+	private async Task CountAsync()
+	{
+		try
+		{
+			var count = await QueryClient.FetchAsync(UserQueries.UnreadCount, Api.GetUnreadCountAsync);
+			_message = $"Unread messages: {count}";
+		}
+		catch (OperationCanceledException)
+		{
+			_message = "";
+		}
+		catch (HttpRequestException)
+		{
+			_message = "Could not read the count. Try again.";
+		}
+	}
+}
+```
+
+## Prefetch on intent
+
+Create `UserLink.razor` to start a profile request when a user points at a link or moves keyboard focus to it. Use the same key and service method as the [profile page](#user-details).
+
+```razor
+@inject IUserApi Api
+
+<a href="@($"/users/{Id}")"
+   @onpointerenter="WarmAsync"
+   @onfocus="WarmAsync">@Name</a>
+
+@code
+{
+	[Parameter, EditorRequired] public int Id { get; set; }
+	[Parameter, EditorRequired] public string Name { get; set; } = "";
+
+	private Task WarmAsync() =>
+		QueryClient.PrefetchAsync(UserQueries.ById(Id), Api.GetByIdAsync);
+}
+```
+
+In the directory loop, replace the anchor with the `UserLink` component shown in [the search results](#search-and-paging). Navigation can join a pending request or reuse a fresh profile. A failed prefetch leaves the link usable.
+
+## Account overview
+
+Pass the selected user's ID to `AccountOverview.razor` as `UserId`. Load the profile and unread count independently. Call `GetTeam` inside the profile branch so the team query runs only when a team ID exists.
+
+```razor
+@inject IUserApi Api
+
+@if (Unread.HasData)
+{
+	<p>Unread messages: @Unread.Data</p>
+}
+else if (Unread.IsLoading)
+{
+	<p>Checking messages…</p>
+}
+@if (Unread.IsError)
+{
+	<button @onclick="Unread.RefetchAsync">Retry unread count</button>
+}
+
+@if (Profile.Data is { } person)
+{
+	var teamQuery = GetTeam(person.TeamId);
+	<h2>@person.Name</h2>
+	@if (teamQuery.Data is { } team)
+	{
+		<p>Team: @team.Name</p>
+	}
+	else if (teamQuery.IsLoading)
+	{
+		<p>Loading team…</p>
+	}
+	@if (teamQuery.IsError)
+	{
+		<button @onclick="teamQuery.RefetchAsync">Retry team</button>
+	}
+}
+else if (Profile.IsLoading)
+{
+	<p>Loading profile…</p>
+}
+@if (Profile.IsError)
+{
+	<button @onclick="Profile.RefetchAsync">Retry profile</button>
+}
+
+@code
+{
+	[Parameter] public int UserId { get; set; }
+
+	private QueryResult<UserDto> Profile =>
+		UseQuery(UserQueries.ById(UserId), Api.GetByIdAsync);
+
+	private QueryResult<int> Unread =>
+		UseQuery(UserQueries.UnreadCount, Api.GetUnreadCountAsync,
+			new QueryOptions { StaleTime = TimeSpan.FromSeconds(15) });
+
+	private QueryResult<TeamDto> GetTeam(int teamId) =>
+		UseQuery(UserQueries.Team(teamId), Api.GetTeamAsync);
+}
+```
+
+A failed team request leaves the other panels usable. A profile change can select another team without a separate event handler.
+
+## Search and paging
+
+In `UserSearch.razor`, keep the draft separate from the submitted term. Key the results component by the submitted term. Each new search starts on page 1 without rows from the previous search.
+
+```razor
+@page "/users/search"
+
+<form @onsubmit="Apply" @onsubmit:preventDefault>
+	<label>Find users <input @bind="_draft" @bind:event="oninput" /></label>
+	<button type="submit">Search</button>
+</form>
+
+<UserResults @key="_term" Term="@_term" />
+
+@code
+{
+	private string _draft = "";
+	private string _term = "";
+
+	private void Apply() => _term = _draft.Trim();
+}
+```
+
+Create `UserResults.razor` and [UserLink.razor](#prefetch-on-intent). Include both the term and the page number in the query key. Set `KeepPreviousData` on the results query to keep rows visible while the next page loads.
+
+```razor
+@inject IUserApi Api
+
+@if (Results.IsLoading)
+{
+	<p role="status">Loading page @_page…</p>
+}
+@if (Results.Data is { } page)
+{
+	@if (Results.IsPlaceholderData)
+	{
+		<p role="status">Showing previous results while page @_page loads…</p>
+	}
+	else
+	{
+		<p>Page @_page</p>
+	}
+	@if (page.Items.Length == 0)
+	{
+		<p>No matches.</p>
+	}
+	@foreach (var person in page.Items)
+	{
+		<p @key="person.Id"><UserLink Id="person.Id" Name="@person.Name" /></p>
+	}
+	<button disabled="@(!page.HasNext || Results.IsPlaceholderData)"
+			@onclick="() => GoTo(_page + 1)">Next</button>
+}
+@if (Results.IsError)
+{
+	<p role="alert">Could not load page @_page.</p>
+	<button @onclick="Results.RefetchAsync">Retry</button>
+}
+<button disabled="@(_page == 1 || Results.IsPlaceholderData)"
+		@onclick="() => GoTo(_page - 1)">Previous</button>
+
+@code
+{
+	[Parameter, EditorRequired] public string Term { get; set; } = "";
+
+	private int _page = 1;
+
+	private QueryResult<UserPage> Results => UseQuery(
+		UserQueries.Search(new UserFilter(Term, _page)),
+		Api.SearchAsync,
+		new QueryOptions { KeepPreviousData = true });
+
+	private void GoTo(int page) => _page = page;
+}
+```
+
+Disable **Next** while the previous rows are visible. Their `HasNext` value describes the old page. If a new page fails, **Retry** requests that page again. **Previous** takes you back.
+
+## Rename a user
+
+Create `RenameUser.razor` for the [profile page](#user-details). Keep one mutation handle for the lifetime of the form. The C# 14 `field` keyword lets the getter create the handle on first use.
+
+Invalidate the profile and every list that can show the old name. The `Searches` group covers all terms and pages.
+
+```razor
+@inject IUserApi Api
+
+<form @onsubmit="SaveAsync" @onsubmit:preventDefault>
+	<label>Name <input required @bind="Name" @bind:event="oninput"
+					   disabled="@Save.IsPending" /></label>
+	<button type="submit" disabled="@(!CanSave)">
+		@(Save.IsPending ? "Saving…" : "Save")
+	</button>
+</form>
+@if (_message is not null)
+{
+	<p role="status">@_message</p>
+}
+
+@code
+{
+	[Parameter, EditorRequired] public int Id { get; set; }
+	[Parameter, EditorRequired] public string CurrentName { get; set; } = "";
+
+	private string? _draft;
+	private (string Previous, string Saved)? _confirmation;
+	private string? _message;
+
+	private string SavedName => _confirmation?.Saved ?? CurrentName;
+
+	private string Name
+	{
+		get => _draft ?? SavedName;
+		set => _draft = value;
+	}
+
+	private bool CanSave => !Save.IsPending && !string.IsNullOrWhiteSpace(_draft) && _draft.Trim() != SavedName;
+
+	private MutationResult<RenameRequest, UserDto> Save
+	{
+		get => field ??= UseMutation<RenameRequest, UserDto>(Api.RenameAsync, options => options
+			.Invalidate(UserQueries.ById(Id))
+			.Invalidate(UserQueries.All)
+			.Invalidate(UserQueries.Searches)
+			.Invalidate(UserQueries.Favorites));
+	}
+
+	protected override void OnParametersSet()
+	{
+		if (_confirmation?.Previous != CurrentName)
+		{
+			_confirmation = null;
+		}
+	}
+
+	private async Task SaveAsync()
+	{
+		if (!CanSave)
+		{
+			return;
+		}
+
+		_message = null;
+		try
+		{
+			var saved = await Save.ExecuteAsync(new RenameRequest(Id, Name.Trim()));
+			_confirmation = CurrentName == saved.Name ? null : (CurrentName, saved.Name);
+			_draft = null;
+			_message = $"Saved as {saved.Name}.";
+		}
+		catch (OperationCanceledException)
+		{
+			_message = "Stopped waiting. Check the profile before saving again.";
+		}
+		catch (HttpRequestException)
+		{
+			_message = "Save failed. Your edit is still here.";
+		}
+	}
+}
+```
+
+**Save** stays disabled until the write and active refreshes finish. A failed write leaves the draft intact. If the write succeeds and the profile refresh fails, the input shows the name the server returned. The heading keeps the old name until a refresh succeeds.
+
+## Remove a favorite
+
+Use `MutationResult<int>` in `Favorites.razor` for a service that accepts a user ID and returns a `Task` without a value. Keep the row visible until the refreshed list arrives.
+
+```razor
+@page "/favorites"
+@inject IUserApi Api
+
+<h1>Favorites</h1>
+@if (FavoriteUsers.IsLoading)
+{
+	<p>Loading favorites…</p>
+}
+@if (FavoriteUsers.Data is { } rows)
+{
+	@if (rows.Length == 0)
+	{
+		<p>No favorites.</p>
+	}
+	@foreach (var person in rows)
+	{
+		<p @key="person.Id">
+			@person.Name
+			<button disabled="@Remove.IsPending"
+					@onclick="() => RemoveAsync(person.Id)">Remove</button>
+		</p>
+	}
+}
+@if (FavoriteUsers.IsError)
+{
+	<button @onclick="FavoriteUsers.RefetchAsync">Retry favorites</button>
+}
+@if (_error is not null)
+{
+	<p role="alert">@_error</p>
+}
+
+@code
+{
+	private string? _error;
+
+	private QueryResult<UserDto[]> FavoriteUsers =>
+		UseQuery(UserQueries.Favorites, Api.GetFavoritesAsync);
+
+	private MutationResult<int> Remove
+	{
+		get => field ??= UseMutation<int>(Api.RemoveFavoriteAsync, options => options
+			.Invalidate(UserQueries.Favorites));
+	}
+
+	private async Task RemoveAsync(int id)
+	{
+		if (Remove.IsPending)
+		{
+			return;
+		}
+
+		_error = null;
+		try
+		{
+			await Remove.ExecuteAsync(id);
+		}
+		catch (OperationCanceledException)
+		{
+			_error = "Stopped waiting. Check your favorites before trying again.";
+		}
+		catch (HttpRequestException)
+		{
+			_error = "Could not remove the favorite.";
+		}
+	}
+}
+```
+
+One handle allows one pending removal. To remove several favorites independently, give each row a keyed child component with its own handle.
+
+## Refresh from an existing component
+
+Place `DirectoryToolbar.razor` outside the folder that inherits `QueryComponentBase`. Inject `IQueryClient` to keep your existing base class.
+
+```razor
+@using DirectoryApp
+@using FeralBool.BlazorQuery
+@inject IQueryClient Client
+
+<button @onclick="RefreshAsync">Refresh search results</button>
+
+@code
+{
+	private Task RefreshAsync() => Client.InvalidateAsync(UserQueries.Searches);
+}
+```
+
+The client refreshes searches that components currently display. Other cached searches become stale. To target a single page, pass its exact search key instead of the group.
 
 ## Shared application types
 
-The snippets assume implicit .NET usings. Put the shared types and keys in `DirectoryApp` and the components in `DirectoryApp.Components.Pages`. The app already registers `IUserApi`. Its HTTP methods throw `HttpRequestException` for transport errors and unsuccessful responses. A completed write means the server accepted it. A list returns an empty array when there are no matches.
+These examples assume an interactive .NET 10 app named `DirectoryApp`, implicit .NET usings, and the standard Blazor imports for components and events. Replace the example namespaces with your own.
+
+### Define the service contract
+
+Put these types in `Models.cs`. Supply and register your own `IUserApi` implementation. Return empty arrays for empty lists. The handlers expect `HttpRequestException` for transport errors and unsuccessful HTTP responses.
 
 ```csharp
 namespace DirectoryApp;
@@ -32,505 +543,71 @@ public sealed record RenameRequest(int Id, string Name);
 
 public interface IUserApi
 {
-    Task<UserDto[]> GetAllAsync(CancellationToken ct);
-    Task<UserDto> GetByIdAsync(int id, CancellationToken ct);
-    Task<UserPage> SearchAsync(UserFilter filter, CancellationToken ct);
-    Task<TeamDto> GetTeamAsync(int teamId, CancellationToken ct);
-    Task<int> GetUnreadCountAsync(CancellationToken ct);
-    Task<UserDto[]> GetFavoritesAsync(CancellationToken ct);
-    Task<UserDto> RenameAsync(RenameRequest request, CancellationToken ct);
-    Task RemoveFavoriteAsync(int id, CancellationToken ct);
+	Task<UserDto[]> GetAllAsync(CancellationToken ct);
+	Task<UserDto> GetByIdAsync(int id, CancellationToken ct);
+	Task<UserPage> SearchAsync(UserFilter filter, CancellationToken ct);
+	Task<TeamDto> GetTeamAsync(int teamId, CancellationToken ct);
+	Task<int> GetUnreadCountAsync(CancellationToken ct);
+	Task<UserDto[]> GetFavoritesAsync(CancellationToken ct);
+	Task<UserDto> RenameAsync(RenameRequest request, CancellationToken ct);
+	Task RemoveFavoriteAsync(int id, CancellationToken ct);
 }
 ```
 
-In `UserQueries.cs`, give each read a typed key. The keys contain no services or fetch functions. The app can reuse them for reads, cache writes, and invalidation.
+### Give each read a key
+
+In `UserQueries.cs`, reuse the same keys for reads, writes, and invalidation. Use an immutable record for a search so equal terms and page numbers select the same entry.
 
 ```csharp
-using DotNetBlazorQuery;
+using FeralBool.BlazorQuery;
 
 namespace DirectoryApp;
 
 public static class UserQueries
 {
-    public static QueryKey<UserDto[]> All { get; } = new("users.all");
-    public static QueryKey<int, UserDto> ById(int id) => new("users.by-id", id);
-    public static QueryKey<int, TeamDto> Team(int id) => new("teams.by-id", id);
-    public static QueryKey<int> UnreadCount { get; } = new("inbox.unread");
-    public static QueryKey<UserDto[]> Favorites { get; } = new("users.favorites");
-    public static QueryGroup Searches { get; } = new("users.search");
-    public static QueryKey<UserFilter, UserPage> Search(UserFilter input)
-        => new(Searches.Name, input);
+	public static QueryKey<UserDto[]> All { get; } = new("users.all");
+	public static QueryKey<int, UserDto> ById(int id) => new("users.by-id", id);
+	public static QueryKey<int, TeamDto> Team(int id) => new("teams.by-id", id);
+	public static QueryKey<int> UnreadCount { get; } = new("inbox.unread");
+	public static QueryKey<UserDto[]> Favorites { get; } = new("users.favorites");
+	public static QueryGroup Searches { get; } = new("users.search");
+	public static QueryKey<UserFilter, UserPage> Search(UserFilter input)
+		=> new(Searches.Name, input);
 }
 ```
 
-In `Program.cs`, give this directory a one-minute freshness window so navigation can reuse prefetched results. The package default is zero.
+### Configure the pages
+
+In `Program.cs`, replace the default registration with this one. The one-minute freshness window lets a profile page reuse a successful prefetch. The package default is zero.
 
 ```csharp
-using DotNetBlazorQuery;
+using FeralBool.BlazorQuery;
 
 builder.Services.AddBlazorQuery(options =>
 {
-    options.StaleTime = TimeSpan.FromMinutes(1);
+	options.StaleTime = TimeSpan.FromMinutes(1);
 });
 ```
 
-Add these lines to `Components/Pages/_Imports.razor` or the equivalent pages folder. Import the app namespace containing the types above as well. Keep the example components under that folder except for the independent toolbar.
+Add the following directives to `Components/Pages/_Imports.razor`. Keep the toolbar outside this folder.
 
 ```razor
-@using DotNetBlazorQuery
+@using DirectoryApp
+@using FeralBool.BlazorQuery
 @inherits QueryComponentBase
 ```
 
-For a constant ID, declare a local before the markup that uses it.
+For a fixed profile, inject `IUserApi` as `Api` in the component. Pass its method directly so the key supplies the ID.
 
 ```razor
-@{
-    var user = UseQuery(UserQueries.ById(42), ct => Api.GetByIdAsync(42, ct));
+@if (Profile.HasData)
+{
+	<p>@Profile.Data?.Name</p>
+}
+
+@code
+{
+	private QueryResult<UserDto> Profile =>
+		UseQuery(UserQueries.ById(42), Api.GetByIdAsync);
 }
 ```
-
-## Cache-only read
-
-`RecentUserLink.razor` can show a name from a previously visited profile. If the profile is missing, the link still works and displays the ID. Rendering a list of these links sends no profile requests.
-
-```razor
-@{
-    UserDto? user = QueryClient.GetData(UserQueries.ById(Id));
-}
-
-<a href="@($"/users/{Id}")">@(user?.Name ?? $"User {Id}")</a>
-
-@code {
-    [Parameter, EditorRequired] public int Id { get; set; }
-}
-```
-
-The lookup accepts stale data. A cache change alone won't rerender this link. The next time Blazor renders it, the lookup sees the latest value. Use [`UseQuery`](#user-details) for live updates.
-
-For a count, zero can mean either an empty inbox or a cache miss. Use `TryGetData` to tell them apart.
-
-```razor
-@if (QueryClient.TryGetData(UserQueries.UnreadCount, out var count))
-{
-    <span>Unread messages: @count</span>
-}
-else
-{
-    <span>Unread count unavailable</span>
-}
-```
-
-## One-time read
-
-`UnreadSnapshot.razor` takes a snapshot on demand. Blazor rerenders around the awaited click handler. The client can reuse a fresh count. Later changes elsewhere do not update this snapshot. See [account overview](#account-overview) for a live count.
-
-```razor
-@inject IUserApi Api
-
-<button @onclick="CountAsync">Check unread messages</button>
-<span role="status">@_message</span>
-
-@code {
-    private string _message = "";
-
-    private async Task CountAsync()
-    {
-        try
-        {
-            var count = await QueryClient.FetchAsync(UserQueries.UnreadCount, Api.GetUnreadCountAsync);
-            _message = $"Unread messages: {count}";
-        }
-        catch (HttpRequestException)
-        {
-            _message = "Could not read the count. Try again.";
-        }
-    }
-}
-```
-
-## Directory
-
-`DirectoryPage.razor` needs no `@code` section. The error and data blocks are independent. When a refresh fails, the links stay available.
-
-```razor
-@page "/users"
-@inject IUserApi Api
-
-@{
-    var people = UseQuery(UserQueries.All, Api.GetAllAsync);
-}
-
-<h1>Directory</h1>
-
-@if (people.IsLoading)
-{
-    <p role="status">Loading users…</p>
-}
-@if (people.TryGetData(out var rows))
-{
-    @if (rows.Length == 0)
-    {
-        <p>No users yet.</p>
-    }
-    <ul>
-        @foreach (var person in rows)
-        {
-            <li @key="person.Id">
-                <UserLink Id="person.Id" Name="@person.Name" />
-            </li>
-        }
-    </ul>
-}
-@if (people.IsError)
-{
-    <p role="alert">Could not load the latest directory.</p>
-    <button @onclick="people.RefetchAsync">Retry</button>
-}
-```
-
-## User details
-
-Declare the query in `Components/Pages/UserDetails.razor.cs`. The partial class shares the injected `Api` property with the markup. Its namespace must match the generated component. C# files need their own imports. See [Blazor partial classes](https://learn.microsoft.com/en-us/aspnet/core/blazor/components/?view=aspnetcore-10.0#partial-class-support).
-
-```csharp
-using DotNetBlazorQuery;
-using Microsoft.AspNetCore.Components;
-
-namespace DirectoryApp.Components.Pages;
-
-public partial class UserDetails
-{
-    [Parameter] public int Id { get; set; }
-
-    private QueryResult<UserDto> Profile =>
-        UseQuery(UserQueries.ById(Id), Api.GetByIdAsync);
-}
-```
-
-In `Components/Pages/UserDetails.razor`, read the property directly. Each read in the render uses the same observation. Navigate from `/users/42` to `/users/43` while the first request is pending. The new selection must never display user 42.
-
-```razor
-@page "/users/{Id:int}"
-@inject IUserApi Api
-
-@if (Profile.IsLoading)
-{
-    <p role="status">Loading profile…</p>
-}
-@if (Profile.TryGetData(out var person))
-{
-    <h1>@person.Name</h1>
-    <RenameUser @key="person.Id" Id="person.Id" CurrentName="@person.Name" />
-    @if (Profile.IsFetching)
-    {
-        <span role="status">Refreshing profile…</span>
-    }
-}
-@if (Profile.IsError)
-{
-    <p role="alert">@(Profile.HasData
-        ? "Refresh failed. Showing the last saved profile."
-        : "Could not load this profile.")</p>
-}
-<button disabled="@Profile.IsFetching" @onclick="Profile.RefetchAsync">
-    @(Profile.IsError ? "Retry" : "Refresh")
-</button>
-```
-
-The form is keyed by the person ID. A background refresh of the same user preserves unsaved input. A different person gets a fresh form.
-
-## Prefetch on intent
-
-`UserLink.razor` warms the same entry on pointer entry or keyboard focus. A failed prefetch does not block navigation. Clicking immediately joins a pending request.
-
-```razor
-@inject IUserApi Api
-
-<a href="@($"/users/{Id}")"
-   @onpointerenter="WarmAsync"
-   @onfocus="WarmAsync">@Name</a>
-
-@code {
-    [Parameter, EditorRequired] public int Id { get; set; }
-    [Parameter, EditorRequired] public string Name { get; set; } = "";
-
-    private Task WarmAsync() =>
-        QueryClient.PrefetchAsync(UserQueries.ById(Id), Api.GetByIdAsync);
-}
-```
-
-## Account overview
-
-`AccountOverview.razor` starts the user and unread count independently. The team query waits for the selected user's team ID. Zero unread messages is a successful result. A failed team request leaves the other panels usable.
-
-```razor
-@inject IUserApi Api
-
-@{
-    var user = UseQuery(UserQueries.ById(UserId), Api.GetByIdAsync);
-    var unread = UseQuery(UserQueries.UnreadCount, Api.GetUnreadCountAsync,
-        new QueryOptions { StaleTime = TimeSpan.FromSeconds(15) });
-}
-
-@if (unread.TryGetData(out var count))
-{
-    <p>Unread messages: @count</p>
-}
-else if (unread.IsLoading)
-{
-    <p>Checking messages…</p>
-}
-@if (unread.IsError)
-{
-    <button @onclick="unread.RefetchAsync">Retry unread count</button>
-}
-
-@if (user.TryGetData(out var person))
-{
-    var teamQuery = UseQuery(UserQueries.Team(person.TeamId), Api.GetTeamAsync);
-    <h2>@person.Name</h2>
-    @if (teamQuery.TryGetData(out var team))
-    {
-        <p>Team: @team.Name</p>
-    }
-    else if (teamQuery.IsLoading)
-    {
-        <p>Loading team…</p>
-    }
-    @if (teamQuery.IsError)
-    {
-        <button @onclick="teamQuery.RefetchAsync">Retry team</button>
-    }
-}
-else if (user.IsLoading)
-{
-    <p>Loading profile…</p>
-}
-@if (user.IsError)
-{
-    <button @onclick="user.RefetchAsync">Retry profile</button>
-}
-
-@code {
-    [Parameter] public int UserId { get; set; }
-}
-```
-
-The branch declares the team query only after the profile arrives. If the profile changes, the old team disappears as soon as its parent has no data. A failed refresh that preserves the current profile also preserves the dependency.
-
-## Search and paging
-
-`UserSearch.razor` keeps typing local until submit. The parent owns the search term. The results component owns its page number. Blazor's `@key` gives each new term a fresh component, so a previous search never appears as a placeholder for a different term.
-
-```razor
-@page "/users/search"
-
-<form @onsubmit="Apply" @onsubmit:preventDefault>
-    <label>Find users <input @bind="_draft" @bind:event="oninput" /></label>
-    <button type="submit">Search</button>
-</form>
-
-<UserResults @key="_term" Term="@_term" />
-
-@code {
-    private string _draft = "";
-    private string _term = "";
-
-    private void Apply() => _term = _draft.Trim();
-}
-```
-
-`UserResults.razor` renders the list and owns the paging buttons. The paging buttons only change the page number. The next render builds the key from the new page number.
-
-```razor
-@inject IUserApi Api
-
-@{
-    var results = UseQuery(
-        UserQueries.Search(new UserFilter(Term, _page)),
-        Api.SearchAsync,
-        new QueryOptions { KeepPreviousData = true });
-}
-
-@if (results.IsLoading)
-{
-    <p role="status">Loading page @_page…</p>
-}
-@if (results.TryGetData(out var page))
-{
-    @if (results.IsPlaceholderData)
-    {
-        <p role="status">Showing previous results while page @_page loads…</p>
-    }
-    else
-    {
-        <p>Page @_page</p>
-    }
-    @if (page.Items.Length == 0)
-    {
-        <p>No matches.</p>
-    }
-    @foreach (var person in page.Items)
-    {
-        <p @key="person.Id"><UserLink Id="person.Id" Name="@person.Name" /></p>
-    }
-    <button disabled="@(!page.HasNext || results.IsPlaceholderData)"
-            @onclick="() => GoTo(_page + 1)">Next</button>
-}
-@if (results.IsError)
-{
-    <p role="alert">Could not load page @_page.</p>
-    <button @onclick="results.RefetchAsync">Retry</button>
-}
-<button disabled="@(_page == 1 || results.IsPlaceholderData)"
-        @onclick="() => GoTo(_page - 1)">Previous</button>
-
-@code {
-    [Parameter, EditorRequired] public string Term { get; set; } = "";
-    private int _page = 1;
-
-    private void GoTo(int page) => _page = page;
-}
-```
-
-If the new page fails, Retry targets that page. Previous remains available so the user can return to cached results. Placeholder rows never determine whether the next page exists.
-
-## Rename a user
-
-`RenameUser.razor` edits a local draft. The write examples use C# 14’s `field` keyword to create each mutation handle once on first access. A query local can be read again on every render, but a pending mutation must keep its original handle. Blazor renders the pending and completed states around the awaited submit handler. The mutation refreshes lists whose contents or ordering might have changed. The keyed form captures its ID once. The client refreshes the detail even if the user leaves while saving and another component still displays that profile.
-
-```razor
-@inject IUserApi Api
-
-<form @onsubmit="SaveAsync" @onsubmit:preventDefault>
-    <label>Name <input required @bind="Name" @bind:event="oninput"
-                       disabled="@Save.IsPending" /></label>
-    <button type="submit" disabled="@(Save.IsPending || string.IsNullOrWhiteSpace(Name))">
-        @(Save.IsPending ? "Saving…" : "Save")
-    </button>
-</form>
-@if (_message is not null)
-{
-    <p role="status">@_message</p>
-}
-
-@code {
-    [Parameter, EditorRequired] public int Id { get; set; }
-    [Parameter, EditorRequired] public string CurrentName { get; set; } = "";
-    private string? _draft;
-    private string Name { get => _draft ?? CurrentName; set => _draft = value; }
-    private string? _message;
-    private MutationResult<RenameRequest, UserDto> Save
-    {
-        get => field ??= UseMutation<RenameRequest, UserDto>(Api.RenameAsync, options => options
-            .Invalidate(UserQueries.ById(Id))
-            .Invalidate(UserQueries.All)
-            .Invalidate(UserQueries.Searches)
-            .Invalidate(UserQueries.Favorites));
-    }
-
-    private async Task SaveAsync()
-    {
-        if (Save.IsPending || string.IsNullOrWhiteSpace(Name)) return;
-
-        _message = null;
-        try
-        {
-            var saved = await Save.ExecuteAsync(new RenameRequest(Id, Name.Trim()));
-            _draft = null;
-            _message = $"Saved as {saved.Name}.";
-        }
-        catch (HttpRequestException)
-        {
-            _message = "Save failed. Your edit is still here.";
-        }
-    }
-}
-```
-
-The save button stays disabled through the configured refreshes. A failed save keeps the draft. A successful save clears it so later changes to `CurrentName` reach the input. If the profile refresh fails, the confirmation shows the saved name and the parent displays its last known profile with Retry.
-
-## Remove a favorite
-
-`Favorites.razor` uses the overload for a service returning `Task`. The row stays visible until the server accepts the change and the list reloads. A failed save leaves the list intact.
-
-```razor
-@page "/favorites"
-@inject IUserApi Api
-
-@{
-    var favorites = UseQuery(UserQueries.Favorites, Api.GetFavoritesAsync);
-}
-
-<h1>Favorites</h1>
-@if (favorites.IsLoading)
-{
-    <p>Loading favorites…</p>
-}
-@if (favorites.TryGetData(out var rows))
-{
-    @if (rows.Length == 0)
-    {
-        <p>No favorites.</p>
-    }
-    @foreach (var person in rows)
-    {
-        <p @key="person.Id">
-            @person.Name
-            <button disabled="@Remove.IsPending"
-                    @onclick="() => RemoveAsync(person.Id)">Remove</button>
-        </p>
-    }
-}
-@if (favorites.IsError)
-{
-    <button @onclick="favorites.RefetchAsync">Retry favorites</button>
-}
-@if (_error is not null)
-{
-    <p role="alert">@_error</p>
-}
-
-@code {
-    private string? _error;
-    private MutationResult<int> Remove
-    {
-        get => field ??= UseMutation<int>(Api.RemoveFavoriteAsync, options => options
-            .Invalidate(UserQueries.Favorites));
-    }
-
-    private async Task RemoveAsync(int id)
-    {
-        if (Remove.IsPending) return;
-
-        _error = null;
-        try
-        {
-            await Remove.ExecuteAsync(id);
-        }
-        catch (HttpRequestException)
-        {
-            _error = "Could not remove the favorite.";
-        }
-    }
-}
-```
-
-One mutation handle allows one pending operation. Use a keyed child component with its own handle per row if independent rows should save concurrently.
-
-## Refresh from an existing component
-
-`DirectoryToolbar.razor` sits outside the pages folder. It keeps its existing base class and injects the client directly. It tells every open search result to refresh and leaves inactive pages stale. Each list owns its own loading and error display.
-
-```razor
-@using DotNetBlazorQuery
-@inject IQueryClient Client
-
-<button @onclick="RefreshAsync">Refresh search results</button>
-
-@code {
-    private Task RefreshAsync() => Client.InvalidateAsync(UserQueries.Searches);
-}
-```
-
-A toolbar can also invalidate one page with `UserQueries.Search(new UserFilter("ann", 2))`. The type system prevents passing the whole group to `SetData`.

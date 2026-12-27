@@ -1,0 +1,21 @@
+@page "/"
+@inject Profiles Api
+
+<h1>@_name</h1>
+<output id="calls">@Api.Calls</output>
+
+@code
+{
+    private string _name = "Loading";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        _name = await Api.LoadAsync(42, CancellationToken.None);
+        StateHasChanged();
+    }
+}

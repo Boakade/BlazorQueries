@@ -1,0 +1,81 @@
+#requires -Version 7.4
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$root = (Resolve-Path "$PSScriptRoot/../..").Path
+$version = '0.1.0'
+$run = (New-Item -ItemType Directory "$root/.audit/package/$([IO.Path]::GetRandomFileName())").FullName
+$feed = "$run/feed"
+$config = "$run/NuGet.Config"
+$previous = $env:NUGET_PACKAGES
+Push-Location $root
+try {
+    Write-Host "Validation directory $run"
+    if ((dotnet --version) -notmatch '^10\.') { throw '.NET 10 SDK required' }
+    dotnet pack src/FeralBool.BlazorQuery -c Release -o $feed -p:ContinuousIntegrationBuild=true -warnaserror
+    & "$PSScriptRoot/Inspect.ps1" -Feed $feed -Version $version
+    $name = "FeralBool.BlazorQuery.$version.nupkg"
+    $hash = (Get-FileHash "$feed/$name").Hash
+    "$hash  $name" | Set-Content "$feed/sha256.txt"
+    @'
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="candidate" value="feed" />
+    <add key="nuget" value="https://api.nuget.org/v3/index.json" />
+  </packageSources>
+  <packageSourceMapping>
+    <packageSource key="candidate"><package pattern="FeralBool.BlazorQuery" /></packageSource>
+    <packageSource key="nuget"><package pattern="*" /></packageSource>
+  </packageSourceMapping>
+  <fallbackPackageFolders><clear /></fallbackPackageFolders>
+</configuration>
+'@ | Set-Content $config
+
+    foreach ($target in 'Server','Wasm') {
+        foreach ($variant in 'Plain','Query','Scenarios') {
+            $id = "$target-$variant"
+            $dir = (New-Item -ItemType Directory "$run/$id").FullName
+            $env:NUGET_PACKAGES = "$run/packages/$id"
+            $plain = $variant -eq 'Plain'
+            $page = $plain ? 'Plain' : 'Query'
+            Copy-Item "$PSScriptRoot/Directory.Build.props" $dir
+            foreach ($folder in $target,'Shared',$page) {
+                Copy-Item "$PSScriptRoot/$folder/*" $dir -Recurse -Force
+            }
+            if ($variant -eq 'Scenarios') {
+                Copy-Item "$PSScriptRoot/Scenarios" "$dir/Pages" -Recurse
+            }
+            $project = "$dir/$target.csproj"
+            $props = @("-p:CandidateVersion=$version","-p:Plain=$plain",'-p:Configuration=Release','-p:ContinuousIntegrationBuild=true')
+            dotnet restore $project --configfile $config @props -warnaserror
+            $assets = Get-Content "$dir/obj/project.assets.json" -Raw | ConvertFrom-Json -AsHashtable
+            if ($assets.libraries.Values.type -contains 'project') { throw "Unexpected project reference in $id" }
+            $dependency = $assets.libraries["FeralBool.BlazorQuery/$version"]
+            $archive = "$env:NUGET_PACKAGES/feralbool.blazorquery/$version/$($name.ToLowerInvariant())"
+            if ($plain) {
+                if ($dependency -or (Test-Path $archive)) { throw "Control restored the library" }
+            } elseif ($dependency.type -ne 'package' -or (Get-FileHash $archive).Hash -ne $hash) {
+                throw "$id did not restore the packed candidate"
+            }
+            dotnet publish $project --no-restore @props -m:1 -warnaserror -o "$run/published/$id"
+            if ($target -eq 'Wasm' -and !$plain) {
+                $inputDll = Get-Item "$env:NUGET_PACKAGES/feralbool.blazorquery/$version/lib/net10.0/FeralBool.BlazorQuery.dll"
+                $linked = Get-Item "$dir/obj/Release/net10.0/linked/FeralBool.BlazorQuery.dll"
+                if ((Get-FileHash $linked).Hash -eq (Get-FileHash $inputDll).Hash) {
+                    throw "The linker copied the library unchanged in $id"
+                }
+                Write-Host "$id managed library bytes before and after linking" $inputDll.Length $linked.Length
+            }
+        }
+    }
+    $env:NUGET_PACKAGES = "$run/packages/examples"
+    & "$PSScriptRoot/Examples.ps1" -Root $root -Work "$run/examples" -Version $version -Config $config
+    if ((Get-FileHash "$env:NUGET_PACKAGES/feralbool.blazorquery/$version/$($name.ToLowerInvariant())").Hash -ne $hash) {
+        throw 'Examples restored different bytes'
+    }
+    node "$PSScriptRoot/browser.mjs" $run
+    Write-Host "PASS $name SHA256 $hash"
+} finally {
+    $env:NUGET_PACKAGES = $previous
+    Pop-Location
+}

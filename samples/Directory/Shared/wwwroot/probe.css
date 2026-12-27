@@ -1,0 +1,22 @@
+body { font: 16px/1.5 system-ui, sans-serif; color: #183446; margin: 0; background: #f5f8fa; }
+main { display: grid; grid-template-columns: 3fr 2fr; margin: 3rem auto; max-width: 65rem; gap: 2rem; padding: 1rem; }
+nav, section, aside { padding: 1rem; background: white; margin-bottom: 1rem; border-left: 3px solid #287565; }
+a, button { margin: .25rem; color: #135d57; }
+button { font: inherit; background: white; border: 1px solid #7eaaa6; border-radius: .3rem; padding: .3rem .65rem; cursor: pointer; }
+button:disabled { opacity: .55; }
+h2 { font-size: 1.15rem; }
+pre { max-height: 22rem; overflow: auto; }
+[role=alert] { color: #992513; }
+.directory { align-items: start; grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr); }
+.directory article, .directory aside { background: white; padding: 1.6rem; border-radius: .75rem; box-shadow: 0 2px 8px #18344612; }
+.directory header { display: flex; justify-content: space-between; color: #135d57; font-weight: bold; border-bottom: 1px solid #dde5e5; padding-bottom: 1rem; }
+.directory header span, .directory small { font-weight: normal; font-size: .85rem; background: #e3f4ed; padding: .12rem .5rem; border-radius: .3rem; }
+.directory h1 { font-size: 2rem; margin-bottom: .5rem; }
+.directory h2 { margin-top: 0; }
+.directory ul { padding: 0; list-style: none; }
+.directory li { border-top: 1px solid #dde5e5; padding: .85rem 0; }
+.directory output { overflow-wrap: anywhere; font-family: monospace; }
+.directory input[type=text], .directory input:not([type]) { font: inherit; border: 1px solid #7eaaa6; border-radius: .3rem; padding: .35rem; max-width: 100%; }
+.directory button:enabled:hover { background: #135d57; color: white; }
+@media (max-width: 700px) { .directory { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { main { grid-template-columns: 1fr; margin: 0; } }

@@ -1,0 +1,176 @@
+#requires -Version 7.2
+param(
+    [Parameter(Mandatory)][string]$Root,
+    [Parameter(Mandatory)][string]$Work,
+    [Parameter(Mandatory)][string]$Version,
+    [Parameter(Mandatory)][string]$Config
+)
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
+Set-StrictMode -Version Latest
+
+function Read-Examples([string]$Document, [hashtable]$Sections) {
+    $markdown = Get-Content -LiteralPath "$Root/docs/$Document" -Raw
+    $files = @{}
+    foreach ($heading in $Sections.Keys) {
+        $pattern = '(?ms)^## ' + [regex]::Escape($heading) + '\r?\n(.*?)(?=^## |\z)'
+        $section = [regex]::Match($markdown, $pattern)
+        $blocks = [regex]::Matches($section.Groups[1].Value, '(?ms)^```(razor|csharp)\r?\n(.*?)^```\r?$')
+        $names = @($Sections[$heading])
+        if ($blocks.Count -ne $names.Count) { throw "Check example count in $Document under '$heading'." }
+        for ($i = 0; $i -lt $names.Count; $i++) {
+            $language = if ($names[$i].EndsWith('.razor')) { 'razor' } else { 'csharp' }
+            $body = $blocks[$i].Groups[2].Value.TrimEnd()
+            if (!$body -or $blocks[$i].Groups[1].Value -ne $language) {
+                throw "Expected a $language example for $($names[$i]) in $Document."
+            }
+            $files.Add($names[$i], $body)
+        }
+    }
+    if ([regex]::Matches($markdown, '(?m)^```(?:razor|csharp)\b').Count -ne $files.Count) {
+        throw "Unmapped examples in $Document."
+    }
+    return $files
+}
+
+$book = Read-Examples 'blazor-examples.md' @{
+    'Shared application types' = 'Models.cs','UserQueries.cs','Program.cs','_Imports.razor','Fixed.razor'
+    'Cache-only read' = 'RecentUserLink.razor','UnreadBadge.razor'
+    'One-time read' = 'UnreadSnapshot.razor'
+    'Directory' = 'DirectoryPage.razor'
+    'User details' = 'UserDetails.razor.cs','UserDetails.razor'
+    'Prefetch on intent' = 'UserLink.razor'
+    'Account overview' = 'AccountOverview.razor'
+    'Search and paging' = 'UserSearch.razor','UserResults.razor'
+    'Rename a user' = 'RenameUser.razor'
+    'Remove a favorite' = 'Favorites.razor'
+    'Refresh from an existing component' = 'DirectoryToolbar.razor'
+}
+$proposal = Read-Examples 'v1.0.md' @{
+    'The first page' = '_Imports.razor','Fixed.razor','UserQueries.cs','UserDetails.razor.cs','UserDetails.razor'
+    'Choosing a read' = 'Read.cs'
+}
+$proposal['Models.cs'] = $book['Models.cs']
+$proposal['Program.cs'] = "using FeralBool.BlazorQuery;`nbuilder.Services.AddBlazorQuery();"
+
+function Read-Blocks([string]$path, [int]$count) {
+    $markdown = Get-Content -LiteralPath $path -Raw
+    $blocks = [regex]::Matches($markdown, '(?ms)^```(?:razor|csharp)\r?\n(.*?)^```\r?$')
+    if ($blocks.Count -ne $count) { throw "Review code blocks in $path." }
+    foreach ($block in $blocks) { $block.Groups[1].Value.TrimEnd() }
+}
+
+$build = @('build','--no-restore','--disable-build-servers','--tl:off','-c','Release')
+function Build-Examples([string]$Directory, [hashtable]$Files) {
+    $pages = "$Directory/Components/Pages"
+    New-Item -ItemType Directory -Path $pages -Force | Out-Null
+    @"
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FeralBool.BlazorQuery" Version="[$Version]" />
+  </ItemGroup>
+</Project>
+"@ | Set-Content -LiteralPath "$Directory/DirectoryApp.csproj"
+    @'
+@using DirectoryApp
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Forms
+'@ | Set-Content -LiteralPath "$Directory/_Imports.razor"
+    foreach ($name in $Files.Keys) {
+        $body = $Files[$name]
+        $path = "$pages/$name"
+        switch ($name) {
+            'Fixed.razor' { $body = "@inject IUserApi Api`n$body" }
+            'DirectoryToolbar.razor' { $path = "$Directory/$name" }
+            'Program.cs' {
+                $path = "$Directory/$name"
+                $body = $body.Replace('using FeralBool.BlazorQuery;', "using FeralBool.BlazorQuery;`nvar builder = WebApplication.CreateBuilder();")
+            }
+            'Read.cs' {
+                $body = @"
+using FeralBool.BlazorQuery;
+namespace DirectoryApp;
+static class Read
+{
+    static void Check(IQueryClient QueryClient, int id)
+    {
+        $body
+    }
+}
+"@
+            }
+        }
+        Set-Content -LiteralPath $path -Value $body
+    }
+    dotnet restore $Directory --configfile $Config --disable-build-servers
+    if ($LASTEXITCODE) { throw "Restore failed in $Directory." }
+    dotnet @build $Directory
+    if ($LASTEXITCODE) { throw "Compilation failed in $Directory." }
+}
+
+Build-Examples "$Work/Proposal" $proposal
+Build-Examples "$Work/Book" $book
+
+$api = Read-Blocks "$Root/docs/public-api.md" 12
+Build-Examples "$Work/Contract" @{
+    'Models.cs' = $book['Models.cs']
+    'DirectoryPage.razor' = $api[0]
+    'Details.razor' = "@inject IUserApi Api`n$($api[1])`n@code { [Parameter] public int Id { get; set; }`n$($api[2])`n}"
+    'Program.cs' = "using FeralBool.BlazorQuery;`n$($api[3])"
+    '_Imports.razor' = $api[4]
+    'UserQueries.cs' = "using FeralBool.BlazorQuery;`nnamespace DirectoryApp;`n$($api[7])"
+    'Read.cs' = $api[10]
+}
+$readme = Read-Blocks "$env:NUGET_PACKAGES/feralbool.blazorquery/$Version/README.md" 3
+$todos = Read-Examples 'todos.md' @{
+    'Create the HTTP service' = 'TodoService.cs'
+    'Register the service' = 'Program.cs'
+    'Display and add todos' = 'TodoList.razor'
+}
+Build-Examples "$Work/Readme" @{
+    'Program.cs' = $readme[0]
+    '_Imports.razor' = $readme[1]
+    'TodoList.razor' = $readme[2]
+    'TodoService.cs' = $todos['TodoService.cs']
+}
+$todos['_Imports.razor'] = $readme[1]
+Build-Examples "$Work/Todos" $todos
+
+@'
+using FeralBool.BlazorQuery;
+using DirectoryApp;
+static class Invalid
+{
+    static void Check(IQueryClient client) {
+        _ = client.GetData(UserQueries.Searches);
+        string? name = client.GetData(UserQueries.ById(42));
+        client.SetData(UserQueries.Searches, 1);
+    }
+}
+'@ | Set-Content -LiteralPath "$Work/Book/Invalid.cs"
+$log = "$Work/reject.log"
+$report = "$Work/Book/reject.sarif"
+dotnet @build "$Work/Book" -p:ErrorLog=reject.sarif *> $log
+if (!$LASTEXITCODE) { throw 'The compiler accepted the invalid calls.' }
+if (!(Test-Path -LiteralPath $report)) { throw "Missing compiler diagnostics. See $log." }
+$run = (Get-Content -LiteralPath $report -Raw | ConvertFrom-Json).runs[0]
+$actual = foreach ($result in $run.results) {
+    if ($result.level -eq 'error') {
+        $file = $result.locations[0].resultFile
+        "$(([uri]$file.uri).Segments[-1]) $($file.region.startLine) $($result.ruleId)"
+    }
+}
+$expected = 'Invalid.cs 6 CS0411','Invalid.cs 7 CS0029','Invalid.cs 8 CS1503'
+if (Compare-Object $expected @($actual)) {
+    Get-Content -LiteralPath $log | Out-Host
+    throw "Expected only the two invalid group calls and the wrong result type to fail. See $log."
+}
+Write-Output "Compiled the documented examples and verified all three type errors. See $log."
+exit 0

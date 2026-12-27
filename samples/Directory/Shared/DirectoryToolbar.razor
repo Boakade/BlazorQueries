@@ -1,0 +1,21 @@
+@inject IQueryClient Client
+
+<button @onclick="RefreshAsync" disabled="@_refreshing">Refresh search results</button>
+
+@code
+{
+    private bool _refreshing;
+
+    private async Task RefreshAsync()
+    {
+        _refreshing = true;
+        try
+        {
+            await Client.InvalidateAsync(DirectoryPages.DirectoryQueries.Searches);
+        }
+        finally
+        {
+            _refreshing = false;
+        }
+    }
+}

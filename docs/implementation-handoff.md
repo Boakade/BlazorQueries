@@ -1,55 +1,60 @@
-# DotNetBlazorQuery implementation handoff
+# Verify changes to FeralBool.BlazorQuery
 
-Start on `0.1.0`, branched from `main`. The first task is to prove the proposed `UseQuery` lifecycle on Blazor WebAssembly and Interactive Server. The repository starts with design documents. There is no library project or published package. Treat `0.1.0` as the starting development branch. The [1.0 proposal](v1.0.md) defines the eventual release.
+Use this guide when a change affects the [public API](public-api.md), rendering, or packaging. For application code, start with the [Blazor examples](blazor-examples.md). The [1.0 design](v1.0.md#implementation-plan) explains the original milestones.
 
-## What the page author writes
+## Build the library and run the tests
 
-Register `AddBlazorQuery()` once per host and put `@inherits QueryComponentBase` in the pages folder's `_Imports.razor`. Preserve both the [code-behind property](blazor-examples.md#user-details) and the [Razor local](blazor-examples.md#directory).
+1. Follow the [contributor checks](../CONTRIBUTING.md#check-your-changes) from the repository root.
+2. Run the [HTTP probe](../samples/ClientProbe/Program.cs) included in those checks. Confirm that 100 concurrent reads of a cold key receive the same value from one request.
+3. Check the second scope. It must start empty and stay empty after the probe clears it and releases a late response.
 
-```csharp
-private QueryResult<UserDto> Profile =>
-    UseQuery(UserQueries.ById(Id), Api.GetByIdAsync);
-```
+## Check the cache
 
-Reading this property repeatedly must reuse the observation for the same key. A new route ID must select a new key. Avoid per-page initialization overrides, result fields, manual disposal and wrapper components.
+Use the [client tests](../tests/Client/) to check key equality, retries, cancellation, retention, and invalidation. For cache-only reads, compare these cases with [CacheTests.cs](../tests/Client/CacheTests.cs).
 
-## First change on 0.1.0
-
-1. In `experiments/Renderer/`, create small .NET 10 standalone WebAssembly and Interactive Server hosts that share a profile component and a controllable service. Keep the experimental adapter private. Use the [example DTOs and service signatures](blazor-examples.md#shared-application-types).
-2. Give the service a request log and a way to complete, reject or hold a request by ID. Allow a late response even after cancellation. Record renders, subscriptions and detachments by component and key. Start with a plain Blazor control page for comparison.
-3. Exercise both query styles using supported Blazor APIs. Follow the [lifecycle contract](public-api.md#component-lifecycle). The getter reads state. Automatic requests start after interactive rendering. Recheck for changes between the read and subscription.
-4. Drive the scenarios below in both hosts. Record the observed UI, request counts and remaining observers. Include the reproduction steps and test commands with the change.
-
-| Scenario | Required result |
-| --- | --- |
-| Render the same profile several times in markup and rerender the parent 100 times at zero stale time | One initial request, one observer for that component and key, zero additional requests. |
-| Open the same profile in two components and close one before completion | One shared request. The remaining component receives the result. |
-| Hold user 42, navigate to 43, finish 43 and then release 42 | Only 43 appears after the route changes. A retry receives 43. |
-| Reorder two reads, hide one branch and then remove both | Only the visible keys remain observed. A handler reading an old result cannot revive a hidden branch. |
-| Delay server render acknowledgements and change the selection twice | The final selection remains subscribed. Earlier renders leave no observers behind. |
-| Fail two refreshes after loading successfully | Keep the last successful value and show Retry. No automatic retry loop. |
-| Prerender, activate, then dispose with work still pending | No automatic prerender request, one interactive request, zero observers owned by the disposed component and no late render. |
-
-**Review point.** Demonstrate the interaction before expanding the library. If the renderer cannot reliably separate one render's reads from another's, retain the smallest failing example and propose a contract change. Do not rely on private renderer fields or silently add setup to every page.
-
-## Next change after lifecycle review
-
-Build the scoped client in `src/DotNetBlazorQuery/` with tests in `tests/Client/`. Use the [IQueryClient contract](public-api.md#iqueryclient) for signatures and the [NuGet requirements](v1.0.md#nuget-contract) for project dependencies. Keep the cache independent of component lifetimes.
-
-Start with typed key equality and a single lookup shared by `GetData` and `TryGetData`. Track whether a value exists independently of its contents. Test the [cache-only example](blazor-examples.md#cache-only-read) with a controllable clock.
-
-| Cache state | `GetData` | `TryGetData` |
+| Entry | `GetData` | Client `TryGetData` |
 | --- | --- | --- |
 | Missing profile or first load pending | `null` | `false` |
 | Stored nullable result equal to null | `null` | `true` |
 | Missing unread count | `0` | `false` |
-| Stored unread count equal to zero | `0` | `true` |
-| Stale, refreshing or failed refresh with a prior value | Last success | `true` |
-| New key with only a component placeholder | `default(T)` | `false` |
+| Stored count equal to zero | `0` | `true` |
+| Stale, refreshing, or failed refresh after a success | Last success | `true` |
+| New page with only a component placeholder | `default(T)` | `false` |
 | Evicted or cleared entry | `default(T)` | `false` |
 
-Verify that repeated lookups leave request counts, subscriptions and eviction deadlines unchanged. Then cover concurrent reads, invalidation during a read, cancellation, late responses after `SetData` or `Clear`, and isolation between two server scopes.
+Confirm that repeated lookups leave request counts, subscriptions, and eviction deadlines unchanged. Cancel one caller during a shared request. The remaining caller must receive the result. Replace a pending value with `SetData` and check that a late response cannot overwrite it.
 
-## Remaining sequence
+## Check both Blazor hosts
 
-Follow the [implementation plan](v1.0.md#implementation-plan) after the client tests pass. Integrate the adapter, add mutations, then validate the packed NuGet in fresh consumer apps. Keep [optimistic rollback](optimistic-updates.md) outside 1.0. No publication is part of this handoff.
+Run the [directory browser checks](../samples/Directory/README.md#run-the-checks) on Interactive Server and standalone WebAssembly. Compare the UI, service calls, and active subscriptions with the [controlled lifecycle checks](../samples/Directory/README.md#controlled-lifecycle-checks).
+
+| Action | Expected result |
+| --- | --- |
+| Load a profile and rerender the parent 100 times at zero stale time. | The component keeps one subscription and sends no additional request. |
+| Open the same profile twice and close one panel before completion. | The remaining panel receives the shared response. |
+| Hold user 42, navigate to 43, then release 42 last. | Only 43 appears under the new route. A retry uses 43. |
+| Reorder two reads, hide one branch, then hide both. | Only visible keys stay active. A handler cannot revive a hidden branch. |
+| Delay server acknowledgements and change the selection twice. | Only the final selection remains subscribed. |
+| Fail two refreshes after a successful load. | The last value and **Retry** stay visible. There is no automatic retry loop. |
+| Prerender on the server, activate, then dispose during the request. | The first request starts after activation. Disposal leaves no subscription or late render. |
+
+For changes to the render boundary, repeat the [suppression, failure, disposal, and reconnect cases](../samples/Directory/README.md#render-suppression-errors-and-disposal). Compare failures with the [renderer tests](../tests/Components/LifecycleTests.cs).
+
+## Check navigation and writes
+
+1. Follow the [directory walkthrough](../samples/Directory/README.md#try-the-directory). Confirm that prefetch and navigation share one request within the freshness window.
+2. Pause a page change. The previous rows should remain visible. Change the search term and confirm that the old rows disappear.
+3. Run the [write scenarios](../samples/Directory/README.md#try-writes-and-invalidation). Check that a double submission sends one write. Overlapping targets should refresh each active key once after an idle start.
+4. Test a rejected rename and a successful rename followed by a failed refresh. Only the rejected write should show a save error.
+5. Check navigation, cancellation, and account changes against the [mutation tests](../tests/Mutations/). A submitted write can survive navigation. A cleared session must ignore its completion.
+
+## Check the local package
+
+Run the [package checks](../tests/PackageConsumers/README.md) with fresh consumer apps. Keep the validation directory printed by the script.
+
+- Inspect the package, symbols, dependencies, and [reviewed signatures](../src/FeralBool.BlazorQuery/PublicAPI.Shipped.txt).
+- Check the [example mappings](../tests/PackageConsumers/Examples.ps1) when changing Markdown headings or code fences. The compiler must reject a wrong result type and group arguments to `GetData` and `SetData`.
+- Confirm that Interactive Server and trimmed WebAssembly use the same package. Check a cold profile load for one request and compare JavaScript requests with the plain app.
+- Verify that two server circuits can display different results for the same key.
+
+The checks leave the package local. See the [publication prerequisites](../tests/PackageConsumers/README.md#before-publication) before preparing a release.
