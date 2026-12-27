@@ -39,7 +39,7 @@ internal sealed partial class QueryClient
             if (rendered.Session == _session && (entry.Invalidated || entry.SettledRevision <= rendered.Revision) &&
                 !entry.IsFetching && !entry.IsFresh(clock, freshness))
             {
-                StartFetch(entry, queryFn, callbacks);
+                StartFetch(entry, callbacks, observer);
                 RecordChange(entry, callbacks);
             }
             else if (rendered.Session != _session || rendered.Revision != entry.Revision)
@@ -56,7 +56,7 @@ internal sealed partial class QueryClient
     {
         private Action? _notify = changed;
         internal long Session { get; private set; } = session;
-        internal Func<CancellationToken, Task<T>> QueryFn { get; private set; } = queryFn;
+        internal Func<CancellationToken, Task<T>>? QueryFn { get; private set; } = queryFn;
 
         internal void Notify() => Volatile.Read(ref _notify)?.Invoke();
 
@@ -91,7 +91,7 @@ internal sealed partial class QueryClient
                     return entry.CurrentFetch.Refresh;
                 }
 
-                task = client.StartFetch(entry, QueryFn, callbacks).Refresh;
+                task = client.StartFetch(entry, callbacks, this).Refresh;
                 client.RecordChange(entry, callbacks);
             }
             DispatchCallbacks(callbacks);
@@ -101,7 +101,7 @@ internal sealed partial class QueryClient
         internal void Release()
         {
             Volatile.Write(ref _notify, null);
-            QueryFn = null!;
+            QueryFn = null;
         }
 
         public void Dispose()

@@ -337,7 +337,7 @@ Use `UseMutationWithCacheUpdate` when the response contains the complete value f
 | Cancel while refreshing lists | The caller stops waiting. The confirmed response stays cached and shared refreshes continue. |
 | Clear the client | Pending callers receive cancellation. The client ignores old-session completions and invalidations. |
 
-A cancellation callback registered by a service can throw when a cache update supersedes a pending read. The client still applies the update and invalidations before it reports the callback errors as an `AggregateException`. This does not set the handle's `IsError`.
+A cancellation callback registered by a service can throw when a cache update supersedes a pending read. The client applies the update and invalidations, then awaits active refreshes before reporting callback errors as an `AggregateException`. This leaves the handle's `IsError` false. Clearing the session while the handle is pending cancels the wait.
 
 Await `ExecuteAsync` in the event handler. If the form stays visible, catch `OperationCanceledException` so the handler can finish normally and Blazor can render the enabled controls.
 

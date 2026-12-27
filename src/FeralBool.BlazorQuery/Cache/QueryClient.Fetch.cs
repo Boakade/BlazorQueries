@@ -2,10 +2,10 @@ namespace FeralBool.BlazorQuery;
 
 internal sealed partial class QueryClient
 {
-    private sealed class FetchWaiter<T>(bool prefetch, Func<CancellationToken, Task<T>>? retryQueryFn)
+    private sealed class FetchWaiter<T>(bool prefetch, Func<CancellationToken, Task<T>>? queryFn)
     {
         internal readonly TaskCompletionSource<T> Source = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        internal readonly Func<CancellationToken, Task<T>>? RetryQueryFn = retryQueryFn;
+        internal readonly Func<CancellationToken, Task<T>>? QueryFn = queryFn;
         internal CancellationTokenRegistration Registration;
 
         internal void Complete(T? value, Exception? error)
@@ -31,9 +31,11 @@ internal sealed partial class QueryClient
         internal Task<T> Result => (_results ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
         internal Task<T> Refresh => (_refresh ??= new(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
         internal CancellationToken Token => _cancellation.Token;
-        internal Func<CancellationToken, Task<T>>? QueryFn;
-        internal Func<CancellationToken, Task<T>>? SharedRetryQueryFn;
+        internal QueryObserver<T>? InitialObserver;
+        internal Func<CancellationToken, Task<T>>? WaiterQueryFn;
+        internal Func<CancellationToken, Task<T>>? SharedQueryFn;
         internal HashSet<FetchWaiter<T>>? Cancelable;
+        internal bool NeedsWaiterQueryFn = true;
         internal bool HasWaiters => HasSharedWaiter || Cancelable is { Count: > 0 };
         internal bool HasSharedWaiter;
         internal bool Invalidated;
@@ -79,8 +81,9 @@ internal sealed partial class QueryClient
 
         private void ReleaseWaiters()
         {
-            QueryFn = null;
-            SharedRetryQueryFn = null;
+            InitialObserver = null;
+            WaiterQueryFn = null;
+            SharedQueryFn = null;
             Cancelable = null;
         }
 
@@ -152,21 +155,21 @@ internal sealed partial class QueryClient
             else
             {
                 callbacks = [];
-                currentFetch = StartFetch(entry, fetch, callbacks);
+                currentFetch = StartFetch(entry, callbacks);
                 RecordChange(entry, callbacks);
             }
-            var retryQueryFn = settings.RetryCount > 0 ? fetch : null;
-            currentFetch.QueryFn ??= retryQueryFn;
+            var waiterQueryFn = currentFetch.NeedsWaiterQueryFn ? fetch : null;
+            currentFetch.WaiterQueryFn ??= waiterQueryFn;
             if (token.CanBeCanceled)
             {
-                waiter = new(prefetch, retryQueryFn);
+                waiter = new(prefetch, waiterQueryFn);
                 (currentFetch.Cancelable ??= []).Add(waiter);
                 result = waiter.Source.Task;
             }
             else
             {
                 currentFetch.HasSharedWaiter = true;
-                currentFetch.SharedRetryQueryFn ??= retryQueryFn;
+                currentFetch.SharedQueryFn ??= waiterQueryFn;
                 result = prefetch ? currentFetch.Refresh : currentFetch.Result;
             }
         }
@@ -212,10 +215,10 @@ internal sealed partial class QueryClient
                 return;
             }
 
-            if (waiter.RetryQueryFn is { } queryFn && ReferenceEquals(currentFetch.QueryFn, queryFn))
+            if (waiter.QueryFn is { } queryFn && ReferenceEquals(currentFetch.WaiterQueryFn, queryFn))
             {
-                currentFetch.QueryFn = currentFetch.SharedRetryQueryFn ??
-                    currentFetch.Cancelable.FirstOrDefault()?.RetryQueryFn;
+                currentFetch.WaiterQueryFn = currentFetch.SharedQueryFn ??
+                    currentFetch.Cancelable.FirstOrDefault()?.QueryFn;
             }
 
             if (!currentFetch.HasWaiters && entry.GetCurrentObserver(_session) is null)
@@ -235,12 +238,12 @@ internal sealed partial class QueryClient
         }
     }
 
-    private InFlightFetch<T> StartFetch<T>(QueryEntry<T> entry, Func<CancellationToken, Task<T>> queryFn,
-        List<Action> callbacks, TaskCompletionSource<T>? completion = null)
+    private InFlightFetch<T> StartFetch<T>(QueryEntry<T> entry, List<Action> callbacks,
+        QueryObserver<T>? observer = null, TaskCompletionSource<T>? completion = null)
     {
         entry.UnusedSince = null;
         entry.Dormant = false;
-        var currentFetch = new InFlightFetch<T>(completion) { QueryFn = queryFn };
+        var currentFetch = new InFlightFetch<T>(completion) { InitialObserver = observer };
         entry.CurrentFetch = currentFetch;
         var token = currentFetch.Token;
         callbacks.Add(() => _ = ExecuteFetchAsync(entry, currentFetch, token));
@@ -291,11 +294,14 @@ internal sealed partial class QueryClient
             {
                 throw new OperationCanceledException(token);
             }
-            // Retries of observed reads use a surviving component's latest delegate.
-            queryFn = currentFetch.QueryFn ?? entry.GetCurrentObserver(_session)!.QueryFn;
+            queryFn = (currentFetch.InitialObserver?.QueryFn ?? currentFetch.WaiterQueryFn ??
+                entry.GetCurrentObserver(_session)?.QueryFn)!;
+            currentFetch.InitialObserver = null;
+            currentFetch.NeedsWaiterQueryFn = !finalAttempt;
             if (finalAttempt || !currentFetch.HasWaiters)
             {
-                currentFetch.QueryFn = null;
+                currentFetch.WaiterQueryFn = null;
+                currentFetch.SharedQueryFn = null;
             }
         }
         return queryFn(token);
@@ -325,7 +331,7 @@ internal sealed partial class QueryClient
 
             if (currentFetch.Invalidated && entry.GetCurrentObserver(_session) is { } observer)
             {
-                StartFetch(entry, observer.QueryFn, callbacks, currentFetch.FollowUpCompletion);
+                StartFetch(entry, callbacks, observer, currentFetch.FollowUpCompletion);
             }
             else
             {

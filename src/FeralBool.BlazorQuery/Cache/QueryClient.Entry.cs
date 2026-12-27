@@ -85,7 +85,7 @@ internal sealed partial class QueryClient
                 return currentFetch.FollowUpCompletion.Task;
             }
 
-            return observer is null ? null : client.StartFetch(this, observer.QueryFn, callbacks).Refresh;
+            return observer is null ? null : client.StartFetch(this, callbacks, observer).Refresh;
         }
 
         internal void Stop(List<Action> callbacks, T? replacement = default, bool clear = false)

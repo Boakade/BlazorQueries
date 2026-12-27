@@ -108,8 +108,14 @@ public sealed class MutationResult<TInput, TResult>
             _ = _client.InvalidateTargetsAsync(targets, session);
             throw;
         }
-        await refresh.WaitAsync(token);
-        _client.CheckWrite(session, token);
+        try
+        {
+            await refresh.WaitAsync(token);
+        }
+        finally
+        {
+            _client.CheckWrite(session, token);
+        }
         return result;
     }
 

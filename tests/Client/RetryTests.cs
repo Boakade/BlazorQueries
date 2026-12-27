@@ -160,24 +160,30 @@ public class RetryTests
         Assert.Equal(42, await survivor.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
-    [Fact]
-    public async Task A_group_refresh_uses_the_remaining_caller_if_the_observer_leaves_before_dispatch()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task A_group_refresh_uses_the_remaining_caller_if_the_observer_leaves_before_dispatch(int retryCount)
     {
         using var scope = new ClientScope(options =>
         {
             options.StaleTime = TimeSpan.FromMinutes(1);
-            options.RetryCount = 1;
+            options.RetryCount = retryCount;
         });
         var client = scope.Client;
         var first = new QueryKey<int, int>("profile", 41);
         client.SetData(first, 41);
         client.SetData(Key, 0);
         Task<int>? joined = null;
-        using var leaving = client.Observe(Key, _ => throw new ObjectDisposedException("page"),
-            () => { }, client.GetSnapshot(Key));
+        var observerCalls = 0;
+        using var leaving = client.Observe(Key, _ =>
+        {
+            observerCalls++;
+            throw new ObjectDisposedException("page");
+        }, () => { }, client.GetSnapshot(Key));
         using var trigger = client.Observe(first, _ =>
         {
-            joined = client.FetchAsync(Key, (id, _) => Task.FromResult(id));
+            joined = client.FetchAsync(Key, (id, _) => Task.FromResult(id), CancellationToken.None);
             leaving.Dispose();
             return Task.FromResult(41);
         }, () => { }, client.GetSnapshot(first));
@@ -187,6 +193,7 @@ public class RetryTests
         await refresh.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.NotNull(joined);
         Assert.Equal(42, await joined);
+        Assert.Equal(0, observerCalls);
     }
 
     [Fact]
