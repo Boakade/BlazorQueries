@@ -1,10 +1,47 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace BlazorQueries.Mutations.Tests;
 
 public sealed class CancellationTests
 {
     private static readonly QueryKey<string> Key = new("users.all");
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task Canceling_a_write_releases_the_callers_context_while_the_service_is_pending(bool hasResult) =>
+        MutationHost.RunAsync(async (_, form) =>
+        {
+            var service = new TaskCompletionSource<string>();
+            using var caller = new CancellationTokenSource();
+            var (owner, submission) = Submit(form, service.Task, hasResult, caller.Token);
+            caller.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => submission);
+            await Task.Yield();
+            GC.Collect();
+            Assert.False(owner.IsAlive);
+            service.SetResult("late");
+        });
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static (WeakReference Owner, Task Submission) Submit(Form form, Task<string> service,
+        bool hasResult, CancellationToken token)
+    {
+        var context = new AsyncLocal<object?> { Value = new object() };
+        var owner = new WeakReference(context.Value);
+        Task<string> ExecuteAsync(int id, CancellationToken ct)
+        {
+            Assert.Same(owner.Target, context.Value);
+            return service;
+        }
+
+        var submission = hasResult
+            ? form.Rename(ExecuteAsync).ExecuteAsync(42, token)
+            : form.Remove(ExecuteAsync).ExecuteAsync(42, token);
+        context.Value = null;
+        return (owner, submission);
+    }
 
     [Fact]
     public Task Pre_cancellation_skips_the_service_and_invalidation() => MutationHost.RunAsync(async (host, form) =>
