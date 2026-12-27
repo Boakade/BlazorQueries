@@ -1,10 +1,10 @@
-![BlazorQueries](https://raw.githubusercontent.com/FeralBool/BlazorQueries/main/docs/assets/blazorqueries.svg)
+![BlazorQueries](https://raw.githubusercontent.com/Boakade/BlazorQueries/main/docs/assets/blazorqueries.svg)
 
 # BlazorQueries
 
 Fetch, cache, and refresh server data in .NET 10 Blazor. If a page and a sidebar ask for the same repository at the same time, BlazorQueries sends one request. Both components update when the result changes.
 
-[Quick start](https://github.com/FeralBool/BlazorQueries/blob/main/docs/quick-start.md) · [Important defaults](https://github.com/FeralBool/BlazorQueries/blob/main/docs/important-defaults.md) · [Guides](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md) · [API reference](https://github.com/FeralBool/BlazorQueries/blob/main/docs/public-api.md) · [Run the sample](https://github.com/FeralBool/BlazorQueries/tree/main/samples/Directory)
+[Quick start](https://github.com/Boakade/BlazorQueries/blob/main/docs/quick-start.md) · [Important defaults](https://github.com/Boakade/BlazorQueries/blob/main/docs/important-defaults.md) · [Guides](https://github.com/Boakade/BlazorQueries/blob/main/docs/blazor-examples.md) · [API reference](https://github.com/Boakade/BlazorQueries/blob/main/docs/public-api.md) · [Run the sample](https://github.com/Boakade/BlazorQueries/tree/main/samples/Directory)
 
 ## Installation
 
@@ -14,7 +14,7 @@ In a .NET 10 Interactive Server or standalone WebAssembly app, run this command 
 dotnet package add BlazorQueries --version 1.0.0 --project .
 ```
 
-[Upgrading from FeralBool.BlazorQuery?](https://github.com/FeralBool/BlazorQueries/blob/main/docs/v1.0.0-preview.md#upgrade-an-existing-app)
+[Upgrading from FeralBool.BlazorQuery?](https://github.com/Boakade/BlazorQueries/blob/main/docs/v1.0.0-preview.md#upgrade-an-existing-app)
 
 ## Quick start
 
@@ -98,7 +98,7 @@ Create `RepositoryStats.razor` in that folder. On Server, add `@rendermode Inter
 @code
 {
 	private static readonly QueryKey<string, GitHubRepository> Key =
-		new("github.repository", "FeralBool/BlazorQueries");
+		new("github.repository", "Boakade/BlazorQueries");
 
 	private QueryResult<GitHubRepository> Repo => UseQuery(Key, GitHub.GetRepositoryAsync);
 }
@@ -108,18 +108,18 @@ Open `/repository`. After the first interactive render, `UseQuery` passes the re
 
 Put two `<RepositoryStats />` elements on another interactive page in the same folder. Reload that page with a breakpoint on the HTTP call. Both components share one pending request. A refresh in either component updates both.
 
-By default, cached results become stale immediately. A new subscriber can refresh stale data. Rerendering the same component alone makes no request. The [quick start](https://github.com/FeralBool/BlazorQueries/blob/main/docs/quick-start.md#show-the-repository) shows how to reuse results for a minute.
+By default, cached results become stale immediately. A new subscriber can refresh stale data. Rerendering the same component alone makes no request. The [quick start](https://github.com/Boakade/BlazorQueries/blob/main/docs/quick-start.md#show-the-repository) shows how to reuse results for a minute.
 
 ## Guides
 
-- [Reuse a query across a link and a page](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md#prefetch-on-intent). Start the request on hover or keyboard focus.
-- [Run dependent queries](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md#account-overview). Load a profile and an unread count together, then fetch the team once you know its ID.
-- [Keep previous results while paging](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md#search-and-paging). Clear the old rows when the search term changes.
-- [Update the cache after a mutation](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md#rename-a-user). Use the saved profile immediately and refresh the lists that show its name.
-- [Invalidate a query after a write](https://github.com/FeralBool/BlazorQueries/blob/main/docs/blazor-examples.md#remove-a-favorite). When the API returns no data, request the updated favorites list.
+- [Reuse a query across a link and a page](https://github.com/Boakade/BlazorQueries/blob/main/docs/blazor-examples.md#prefetch-on-intent). Start the request on hover or keyboard focus.
+- [Run dependent queries](https://github.com/Boakade/BlazorQueries/blob/main/docs/blazor-examples.md#account-overview). Load a profile and an unread count together, then fetch the team once you know its ID.
+- [Keep previous results while paging](https://github.com/Boakade/BlazorQueries/blob/main/docs/blazor-examples.md#search-and-paging). Clear the old rows when the search term changes.
+- [Update the cache after a mutation](https://github.com/Boakade/BlazorQueries/blob/main/docs/blazor-examples.md#rename-a-user). Use the saved profile immediately and refresh the lists that show its name.
+- [Invalidate a query after a write](https://github.com/Boakade/BlazorQueries/blob/main/docs/blazor-examples.md#remove-a-favorite). When the API returns no data, request the updated favorites list.
 
 ## About
 
 BlazorQueries is an independent project inspired by [TanStack Query](https://tanstack.com/query). It is not affiliated with or endorsed by TanStack.
 
-[Contributing](https://github.com/FeralBool/BlazorQueries/blob/main/CONTRIBUTING.md) · [MIT license](https://github.com/FeralBool/BlazorQueries/blob/main/LICENSE)
+[Contributing](https://github.com/Boakade/BlazorQueries/blob/main/CONTRIBUTING.md) · [MIT license](https://github.com/Boakade/BlazorQueries/blob/main/LICENSE)

@@ -52,4 +52,4 @@ The WebAssembly library itself transferred 14,076 compressed bytes. Changes to t
 
 ## Before publication
 
-Build from a clean checkout of [FeralBool/BlazorQueries](https://github.com/FeralBool/BlazorQueries). Check the repository URL and commit in the manifest and the Source Link mapping in the portable symbols. Confirm NuGet ownership before release. The package checks require the FeralBool author and MIT license. Rerun these checks on the final package. Test AOT separately before claiming support.
+Build from a clean checkout of [Boakade/BlazorQueries](https://github.com/Boakade/BlazorQueries). Check the repository URL and commit in the manifest and the Source Link mapping in the portable symbols. Confirm NuGet ownership before release. The package checks require the Boakade author and MIT license. Rerun these checks on the final package. Test AOT separately before claiming support.

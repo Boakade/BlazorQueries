@@ -1,12 +1,12 @@
 # Quick start
 
-Build a page that shows the stars and forks for [BlazorQueries](https://github.com/FeralBool/BlazorQueries). Then put a second copy of the component on the page and watch both update after one request.
+Build a page that shows the stars and forks for [BlazorQueries](https://github.com/Boakade/BlazorQueries). Then put a second copy of the component on the page and watch both update after one request.
 
 [Install BlazorQueries](../README.md#installation) in an interactive .NET 10 Blazor app. This example uses GitHub's public API. You don't need a token.
 
 ## Read the repository
 
-Create `GitHubApi.cs` in your app. The query key supplies `fullName`, such as `FeralBool/BlazorQueries`. The service passes the cancellation token to the HTTP request.
+Create `GitHubApi.cs` in your app. The query key supplies `fullName`, such as `Boakade/BlazorQueries`. The service passes the cancellation token to the HTTP request.
 
 ```csharp
 using System.Net.Http.Json;
@@ -44,7 +44,7 @@ public sealed class GitHubApi : IDisposable
 }
 ```
 
-Open the [repository response](https://api.github.com/repos/FeralBool/BlazorQueries) to see the fields. The browser sends its own user agent. On Interactive Server the service supplies one. The JSON source generator keeps the model available in trimmed WebAssembly builds.
+Open the [repository response](https://api.github.com/repos/Boakade/BlazorQueries) to see the fields. The browser sends its own user agent. On Interactive Server the service supplies one. The JSON source generator keeps the model available in trimmed WebAssembly builds.
 
 ## Register the services
 
@@ -87,7 +87,7 @@ Create `RepositoryStats.razor` in that folder. This example assumes standalone W
 @code
 {
 	private static readonly QueryKey<string, GitHubRepository> Key =
-		new("github.repository", "FeralBool/BlazorQueries");
+		new("github.repository", "Boakade/BlazorQueries");
 
 	private QueryResult<GitHubRepository> Repo =>
 		UseQuery(Key, GitHub.GetRepositoryAsync,

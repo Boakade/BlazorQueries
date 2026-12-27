@@ -29,9 +29,9 @@ try {
     $xml = [xml]::new()
     $xml.Load((Read-Entry $package 'BlazorQueries.nuspec'))
     $meta = $xml.package.metadata
-    if ($meta.authors -cne 'FeralBool' -or $meta.license.type -ne 'expression' -or
-        $meta.license.InnerText -cne 'MIT' -or $meta.projectUrl -ne 'https://github.com/FeralBool/BlazorQueries') {
-        throw 'Expected FeralBool as author, the MIT license and the public project URL'
+    if ($meta.authors -cne 'Boakade' -or $meta.license.type -ne 'expression' -or
+        $meta.license.InnerText -cne 'MIT' -or $meta.projectUrl -ne 'https://github.com/Boakade/BlazorQueries') {
+        throw 'Expected Boakade as author, the MIT license and the public project URL'
     }
     if ($meta.id -cne 'BlazorQueries' -or $meta.version -ne $Version -or
         $meta.readme -ne 'README.md' -or $meta.icon -cne 'icon.png' -or !$meta.description -or !$meta.tags -or
@@ -76,7 +76,7 @@ try {
             }
             if ($reader.GetGuid($info.Kind) -eq [guid]'0e8a571b-6926-466e-b4ad-8ab04611f5fe') { $info.Parent }
         }
-        $expectedSource = "https://raw.githubusercontent.com/FeralBool/BlazorQueries/$commit/*"
+        $expectedSource = "https://raw.githubusercontent.com/Boakade/BlazorQueries/$commit/*"
         if ($sourceLink.documents.'/_/*' -cne $expectedSource) {
             throw "Source Link must map /_/* to $expectedSource. Found $($sourceLink | ConvertTo-Json)"
         }

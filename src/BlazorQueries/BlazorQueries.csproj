@@ -6,9 +6,9 @@
     <Nullable>enable</Nullable>
     <VersionPrefix>1.0.0</VersionPrefix>
     <PackageId>BlazorQueries</PackageId>
-    <Authors>FeralBool</Authors>
+    <Authors>Boakade</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/FeralBool/BlazorQueries</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/Boakade/BlazorQueries</PackageProjectUrl>
     <RepositoryUrl Condition="Exists('$(MSBuildProjectDirectory)/../../.git')">$(PackageProjectUrl)</RepositoryUrl>
     <Description>Typed queries, shared caching and mutations for Blazor WebAssembly and Interactive Server.</Description>
     <PackageTags>blazor;webassembly;query;cache;mutations</PackageTags>
