@@ -43,6 +43,12 @@ jobs:
       - name: Exercise the sample on both hosts
         working-directory: samples/Directory
         run: npm test
+      - name: Trim the WebAssembly sample
+        working-directory: samples/Directory
+        run: dotnet publish Wasm -c Release -p:PublishTrimmed=true -warnaserror -m:1 --artifacts-path artifacts/trim -o artifacts/wasm
+      - name: Exercise the trimmed sample
+        working-directory: samples/Directory
+        run: node browser.mjs --trimmed
       - name: Install the package test driver
         run: npm ci --prefix tests/PackageConsumers --ignore-scripts
       - name: Pack locally and test fresh consumers
