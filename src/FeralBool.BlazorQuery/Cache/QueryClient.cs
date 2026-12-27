@@ -83,13 +83,13 @@ internal sealed partial class QueryClient(QuerySettings settings, TimeProvider c
             }
 
             ThrowIfDisposed();
-            refresh = MarkTargetsStale(targets, null, callbacks);
+            refresh = MarkTargetsStaleAsync(targets, null, callbacks);
         }
         DispatchCallbacks(callbacks);
         return refresh;
     }
 
-    private Task MarkTargetsStale(ReadOnlySpan<QueryTarget> targets, QueryTarget? exclude, List<Action> callbacks)
+    private Task MarkTargetsStaleAsync(ReadOnlySpan<QueryTarget> targets, QueryTarget? exclude, List<Action> callbacks)
     {
         List<Task> refreshes = [];
         foreach (var target in targets)

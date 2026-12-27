@@ -48,7 +48,7 @@ internal sealed partial class QueryClient
                     writes.LastApplied = order;
                 }
             }
-            refresh = MarkTargetsStale(targets, key, callbacks);
+            refresh = MarkTargetsStaleAsync(targets, key, callbacks);
         }
         DispatchCallbacks(callbacks);
         return refresh;
