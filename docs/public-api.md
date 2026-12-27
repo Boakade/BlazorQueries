@@ -6,6 +6,7 @@ The `FeralBool.BlazorQuery` namespace contains the public API for version `1.0.0
 | --- | --- |
 | Configure a host | [AddBlazorQuery](#registration) |
 | Identify a result or invalidate related queries | [QueryKey and QueryGroup](#typed-query-keys) |
+| Share a read across components and event handlers | [QueryOptions.Create](#query-options) |
 | Keep a component up to date | [UseQuery](#observing-a-query) |
 | Display loading, data, and errors | [QueryResult](#queryresultt) |
 | Distinguish a missing result from a valid default | [TryGetData](#trygetdata) |
@@ -258,11 +259,11 @@ void Clear()
 
 ### Fetch a definition
 
-The `QueryClientExtensions` methods accept `QueryOptions<T> query`, `TimeSpan? staleTime = null`, and `CancellationToken cancellationToken = default`. Call `await QueryClient.FetchAsync(query)` for a `T` or `await QueryClient.PrefetchAsync(query)` to warm the cache. Both share pending reads with the key overloads. Only prefetch suppresses service failures. Both propagate caller cancellation.
+Call `await QueryClient.FetchAsync(query)` for a result or `await QueryClient.PrefetchAsync(query)` to warm the cache. Both accept a `QueryOptions<T>` definition, an optional `TimeSpan? staleTime`, and a final optional `CancellationToken cancellationToken`. Both propagate caller cancellation. Only prefetch suppresses service failures.
 
-A nonnegative `staleTime` overrides the definition for one call. Zero requests current data. Null inherits the definition's window or the client default. A window on a prefetch does not change another observer's policy. See [prefetch on intent](blazor-examples.md#prefetch-on-intent).
+For one call, pass a nonnegative `staleTime`. Zero requests current data. Omit the argument or pass `null` to inherit the definition's window, then the client default. Other observers keep their own settings. See [prefetch on intent](blazor-examples.md#prefetch-on-intent).
 
-The shipped `IQueryClient` interface is unchanged. The extensions can forward a definition with no window to a custom implementation. A window on the definition or call requires the client registered by `AddBlazorQuery`. A custom client gets `NotSupportedException` in that case.
+Custom `IQueryClient` implementations can use definitions without a freshness window. Setting a window on the definition or call requires the client from `AddBlazorQuery`. Otherwise the extension throws `NotSupportedException`.
 
 ### Cache-only reads
 
@@ -322,9 +323,14 @@ MutationResult<TInput, TResult> UseMutationWithCacheUpdate<TInput, TResult>(
 | `Task` | `MutationResult<TInput>` exposes `Task ExecuteAsync(TInput input, CancellationToken cancellationToken = default)`. See [remove a favorite](blazor-examples.md#remove-a-favorite). |
 | `Task<TResult>` | `MutationResult<TInput, TResult>` exposes `Task<TResult> ExecuteAsync(TInput input, CancellationToken cancellationToken = default)`. See [rename a user](blazor-examples.md#rename-a-user). |
 
-`MutationOptions<TInput>.Invalidate(QueryTarget target)` returns the same options instance for chaining. Use `InvalidateFor(Func<TInput, QueryTarget> selectTarget)` to choose a target for each submission. Both methods work with either service result. Selectors run once before the service call. Use the submitted input to select keys so navigation cannot redirect a pending write.
+Both mutation types support the same options. Each method returns the same `MutationOptions<TInput>` for chaining.
 
-Use `UseMutationWithCacheUpdate` when the response contains the complete value for one key. The client stores it like `SetData` and skips that key during invalidation, even inside a matching group. A newer successful write that stores or invalidates the same key takes precedence over an older response, even after eviction. An explicit `SetData` also supersedes pending responses for its key. A rejected submission does not supersede a pending success. Each successful caller receives its own response. This ordering applies to the local cache only.
+- `Invalidate(QueryTarget target)` marks a fixed key or group stale.
+- `InvalidateFor(Func<TInput, QueryTarget> selectTarget)` picks a key or group from the submitted input. The selector runs once before the service call, so navigation cannot redirect the write.
+
+When the server returns a complete value, use `UseMutationWithCacheUpdate`. The client stores the response like `SetData` and skips that key during invalidation, even within a matching group.
+
+**Write order.** The cache uses submission order. A newer successful write that updates or invalidates the key wins, even after eviction. A rejected write leaves the earlier response eligible. `SetData` supersedes pending responses for that key. Each caller still receives its own response. The server controls the order of durable writes.
 
 | Event | Handle and cache behavior |
 | --- | --- |

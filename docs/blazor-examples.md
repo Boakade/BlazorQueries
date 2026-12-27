@@ -1,8 +1,6 @@
 # Build a user directory in Blazor
 
-Start with the [installation instructions](../README.md#installation) if you haven't installed the package. To run a complete app with an HTTP service, use the [directory sample](../samples/Directory/README.md#try-the-directory).
-
-For a shorter example that includes the service implementation, see [load and update a todo list](todos.md).
+[Install the package](../README.md#installation), then try the [todo list](todos.md) or run the [directory sample](../samples/Directory/README.md#try-the-directory).
 
 These recipes use the same [models, keys, and service](#shared-application-types). Copy the components you need into `Components/Pages` unless a recipe specifies another folder.
 
@@ -417,7 +415,9 @@ The server returns the complete profile. Store it under the ID from the submitte
 }
 ```
 
-**Save** stays disabled until the write and active refreshes finish. A failed write leaves the draft intact. On success the heading and input show the returned name without another profile read. A failed list refresh leaves the saved profile visible. If the service returns only a confirmation, use `UseMutation` with `options.InvalidateFor(request => UserQueries.ById(request.Id))` to reload the submitted profile.
+**Save** stays disabled through the write and active refreshes. A failed write preserves the draft. On success, the form and heading show the returned name without another profile read. A list refresh failure leaves the saved profile visible.
+
+If the service returns only a confirmation, use `UseMutation` with `options.InvalidateFor(request => UserQueries.ById(request.Id))`. This reloads the submitted profile if it is still active.
 
 ## Remove a favorite
 

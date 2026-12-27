@@ -4,7 +4,7 @@
 
 [![NuGet](https://img.shields.io/nuget/v/FeralBool.BlazorQuery.svg)](https://www.nuget.org/packages/FeralBool.BlazorQuery)
 
-FeralBool.BlazorQuery brings [TanStack Query](https://tanstack.com/query)'s approach to server state management to Blazor. It provides typed queries, shared caching, background refetching, mutations, and cache invalidation through idiomatic C# APIs.
+FeralBool.BlazorQuery brings [TanStack Query](https://tanstack.com/query) concepts to .NET 10 Blazor. Components that request the same query key at the same time share one request. When the cache changes, subscribed components rerender.
 
 ## Documentation
 
@@ -21,17 +21,17 @@ FeralBool.BlazorQuery brings [TanStack Query](https://tanstack.com/query)'s appr
 
 ## Quick start
 
-FeralBool.BlazorQuery supports standalone Blazor WebAssembly and Interactive Server on .NET 10.
+Use standalone Blazor WebAssembly or Interactive Server.
 
 ### Installation
 
-Install the package from your app's project directory. Before 1.0, minor releases may change the API.
+Run this command in your app's project directory.
 
 ```shell
 dotnet package add FeralBool.BlazorQuery --version 1.0.0-preview.1
 ```
 
-Existing `0.1.0` calls still work. The [preview guide](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md#prefetch-on-intent) shows how to share a profile definition across a link and a page.
+Existing `0.1.0` calls still work. The [prefetch example](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/blazor-examples.md#prefetch-on-intent) shows how to share a profile definition across a link and a page.
 
 ### Register the query client
 
@@ -52,7 +52,7 @@ Add these directives to `_Imports.razor` in your components folder.
 
 ### Queries, mutations, and invalidation
 
-Pass your service methods to `UseQuery` and `UseMutation`. In this excerpt, a successful write invalidates `TodosKey` and refreshes the list.
+Define the list with `QueryOptions.Create`. Pass it to `UseQuery` and invalidate it when `UseMutation` succeeds.
 
 ```razor
 @inject TodoService Api
@@ -72,7 +72,9 @@ Pass your service methods to `UseQuery` and `UseMutation`. In this excerpt, a su
 }
 ```
 
-Read `Todos.HasData` and `Todos.Data` in the markup to subscribe to the list. Use `await QueryClient.PrefetchAsync(List)` to warm the cache or `await QueryClient.FetchAsync(List, staleTime: TimeSpan.Zero)` for a current value. In a click handler, call `await AddTodo.ExecuteAsync("Review pull request")`.
+Read `Todos.HasData` and `Todos.Data` in the markup to subscribe. In a click handler, call `await AddTodo.ExecuteAsync("Review pull request")`. The list refreshes after the save.
+
+To load the list ahead of time, call `await QueryClient.PrefetchAsync(List)`. For a one-time read that ignores cached freshness, use `await QueryClient.FetchAsync(List, staleTime: TimeSpan.Zero)`.
 
 [See the complete example](https://github.com/FeralBool/BlazorQuery/blob/1.0.0-preview/docs/todos.md) for `TodoService`, registration, and the full Razor component.
 

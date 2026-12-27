@@ -1,6 +1,8 @@
 # Directory sample and lifecycle tests
 
-Interactive Server and standalone WebAssembly share the same [Razor pages](Shared/DirectoryPages) and use the [library](../../src/FeralBool.BlazorQuery) through a project reference. The sample registers a one-minute freshness window so it can reuse the completed prefetch when the profile opens. The library defaults to zero so a later prefetch or a new profile observer checks for current data. The link and the profile share a [typed definition](Shared/DirectoryPages/DirectoryQueries.cs) that binds the ID to the scoped service. The profile uses a [code-behind property](Shared/DirectoryPages/UserDetails.razor.cs), and its directory and pager use Razor locals. [Folder imports](Shared/DirectoryPages/_Imports.razor) set the component base once.
+Interactive Server and standalone WebAssembly share [Razor pages](Shared/DirectoryPages) and a [profile query](Shared/DirectoryPages/DirectoryQueries.cs). The sample keeps results fresh for one minute so opening a prefetched profile reuses the response. The library default is zero.
+
+See [UserDetails.razor.cs](Shared/DirectoryPages/UserDetails.razor.cs) for a query in code-behind. [Folder imports](Shared/DirectoryPages/_Imports.razor) set the component base for all directory pages.
 
 ## Try the directory
 
@@ -43,12 +45,14 @@ npm ci --ignore-scripts
 npm test
 ```
 
-The [browser test](browser.mjs) starts and stops both apps. It runs the [directory journey](directory.mjs), the [write scenarios](mutations.mjs), and the renderer regressions. The [prefetch checks](prefetch.mjs) use both the sample setting and the library default. They verify the four sequential request counts in the [preview plan](../../docs/v1.0.0-preview.md#1-check-request-counts-and-lifecycle-behavior) and exercise the same policies with the first request held open until the profile attaches. It writes screenshots, HTTP and service counts, observed keys and event logs under `artifacts/`. The tests check endpoint counts after double submission and overlapping invalidation. They expect HTTP 400 for a rejected rename and HTTP 503 for simulated read failures.
+The [browser test](browser.mjs) runs [reads](directory.mjs), [writes](mutations.mjs), and lifecycle checks on both hosts. [Prefetch tests](prefetch.mjs) check the [request counts](../../docs/v1.0.0-preview.md#1-check-request-counts-and-lifecycle-behavior) with both freshness settings. Overlapping calls must share one request.
+
+Find screenshots, counts, keys, and event logs in `artifacts/`. The tests expect HTTP 400 for rejected names and HTTP 503 for simulated read failures.
 
 To check trimming, run these commands in the same folder. The driver serves the published files over loopback, starts the API and records `artifacts/Trimmed.json`.
 
 ```powershell
-dotnet publish Wasm -c Release -p:PublishTrimmed=true -o artifacts/wasm
+dotnet publish Wasm -c Release -p:PublishTrimmed=true -warnaserror -m:1 --artifacts-path artifacts/trim -o artifacts/wasm
 node browser.mjs --trimmed
 ```
 
@@ -99,24 +103,10 @@ The browser also drives these host-specific checks.
 - **Server, retained circuit.** The [circuit handler](Server/ConnectionLog.cs) completed #1 between disconnect and reconnect. Chrome opened a new WebSocket, the original observer displayed User 42 #1 and a later selection fetched 45. A second test discarded the acknowledgements for 43 and 44 before closing the connection. On reconnect the [server replayed the buffered batches](https://github.com/dotnet/aspnetcore/blob/release/10.0/src/Components/Server/src/Circuits/RemoteRenderer.cs#L177-L183). Only 44 fetched. This covers reconnecting to a retained circuit. Expired circuits and server restarts are outside this test.
 - **Standalone WebAssembly.** Chrome went offline after startup. Releasing the in-memory request updated the panel locally. After returning online, selecting 45 worked. There is no server circuit here. This check covers local rendering during connectivity changes and makes no HTTP recovery claim.
 
-## Why the boundary matters
+## Component lifecycle
 
-The [negative control](../../tests/Components/LifecycleTests.cs) renders 42 and 43 before acknowledging either. With one mutable set, the first callback sees both keys. After it clears the set, the second sees none. An event handler can also call a getter between those callbacks. Parameter changes alone cannot identify a render caused by a local event.
+[QueryComponentBase](../../src/FeralBool.BlazorQuery/Components/QueryComponentBase.cs) tracks the keys read during each render. After rendering, it releases unused subscriptions and skips keys already replaced by a later render. A getter called outside rendering reads a snapshot.
 
-[QueryComponentBase](../../src/FeralBool.BlazorQuery/Components/QueryComponentBase.cs) uses two C# virtual methods. `RenderBoundary` seals the [ComponentBase rendering method](https://github.com/dotnet/aspnetcore/blob/release/10.0/src/Components/Components/src/ComponentBase.cs). `QueryComponentBase` declares a new virtual `BuildRenderTree` that Razor overrides. The sealed method reaches the generated method through a private protected override. This brackets the component's own markup without reflection or changes to the Razor compiler.
+When upgrading Blazor, run the [overlapping-render tests](../../tests/Components/LifecycleTests.cs). They check that every successful interactive render of a surviving component receives its own after-render callback. The [.NET 10 renderer](https://github.com/dotnet/aspnetcore/blob/release/10.0/src/Components/Components/src/RenderTree/Renderer.cs#L797-L885) provides these callbacks without a render ID.
 
-- Each successful render queues one map of equal typed keys. Consecutive renders reuse the same observation while a key stays visible. A getter outside the render reads a snapshot. It cannot change the map.
-- Each after-render callback consumes one map. It detaches departed observations and skips new ones already superseded by a later render. A key that disappears and returns gets a new observation. Old retry delegates cannot reactivate it.
-- An attachment checks whether a response settled since the first read. A new success or failure triggers a render. Otherwise the observation starts or joins a request. Counting cancellation as a settled response left a rapidly restored branch idle in the regression test.
-- The [scoped client](../../src/FeralBool.BlazorQuery/Cache/QueryClient.Fetch.cs) owns pending operations. It checks operation identity before applying a reply and cancels when the last observer and imperative waiter leave. A retry can use a surviving observer's delegate.
-- The [code-behind property](Shared/Pages/ProfilePanel.razor.cs) binds the argument to the key. The [inline lambda](Shared/Pages/Branches.razor) captures the loop's immutable ID. Capturing a mutable route parameter could fetch a different user on retry.
-
-## Compatibility
-
-The intermediate base must be public because `QueryComponentBase` is public. Its constructor is restricted to the library and it is hidden from IntelliSense.
-
-The queue relies on one after-render notification per successful interactive render of a surviving component. The [.NET 10 renderer](https://github.com/dotnet/aspnetcore/blob/release/10.0/src/Components/Components/src/RenderTree/Renderer.cs#L797-L885) currently iterates updated components for this callback. Blazor supplies no render ID to it. Keep the overlapping-render tests when changing framework versions. Only the test display subclasses the framework's version-sensitive `Renderer` to hold updates. Neither host nor the adapter uses render-tree internals.
-
-Follow the [component lifecycle contract](../../docs/public-api.md#component-lifecycle). Overrides of `OnAfterRender` and `Dispose(bool)` must call the base implementation. Components with async disposal must also call `Dispose()`. Deferred child content rendered by another component remains outside the contract.
-
-These checks cover project references and browser execution. Packed NuGet consumers and AOT require separate checks.
+Follow the [component lifecycle contract](../../docs/public-api.md#component-lifecycle) when overriding lifecycle methods. For fresh apps that install the NuGet package, run the [package checks](../../tests/PackageConsumers/README.md).

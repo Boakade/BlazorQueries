@@ -118,7 +118,7 @@ static class Read
 
 Build-Examples "$Work/Proposal" $proposal
 if (!$Baseline) {
-    $book['Preview.razor'] = @(Read-Blocks "$Root/docs/preview-api-review.md" 1)[0]
+    $book['Preview.razor'] = Get-Content -LiteralPath "$PSScriptRoot/Preview.razor" -Raw
 }
 Build-Examples "$Work/Book" $book
 

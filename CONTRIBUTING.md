@@ -74,11 +74,15 @@ If a whitespace check fails, rerun that command without `--verify-no-changes`. F
 
 ## Test both Blazor hosts
 
-Install Node.js 24 and Chrome. The [directory sample](samples/Directory/README.md) exercises both hosts. The [package checks](tests/PackageConsumers/README.md) install the local package in fresh apps, compile the examples, and test trimmed WebAssembly and Interactive Server.
+Install Node.js 24 and Chrome. The compatibility check uses the local `v0.1.0` tag. The [directory sample](samples/Directory/README.md) exercises both hosts. The [package checks](tests/PackageConsumers/README.md) install the local package in fresh apps, compile the examples, and test trimmed WebAssembly and Interactive Server.
 
 ```powershell
 npm ci --prefix samples/Directory --ignore-scripts
 npm test --prefix samples/Directory
+Push-Location samples/Directory
+dotnet publish Wasm -c Release -p:PublishTrimmed=true -warnaserror -m:1 --artifacts-path artifacts/trim -o artifacts/wasm
+node browser.mjs --trimmed
+Pop-Location
 npm ci --prefix tests/PackageConsumers --ignore-scripts
-pwsh -NoProfile -File tests/PackageConsumers/Verify.ps1
+pwsh -NoProfile -File tests/PackageConsumers/Verify.ps1 -IncludeBaseline
 ```

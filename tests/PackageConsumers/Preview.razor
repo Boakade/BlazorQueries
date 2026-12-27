@@ -1,0 +1,18 @@
+@inject IUserApi Api
+
+<a href="@($"/users/{Id}")" @onfocus="WarmAsync" @onpointerenter="WarmAsync">Open</a>
+
+@code
+{
+    [Parameter] public int Id { get; set; }
+
+    private QueryOptions<UserDto> Profile => UserQueries.Profile(Id, Api);
+    private Task WarmAsync() => QueryClient.PrefetchAsync(Profile);
+    private Task<UserDto> ReadNowAsync() => QueryClient.FetchAsync(Profile, staleTime: TimeSpan.Zero);
+    private QueryResult<UserDto> Details => UseQuery(Profile);
+    private MutationResult<RenameRequest, UserDto> Save => field ??= UseMutationWithCacheUpdate<RenameRequest, UserDto>(
+        Api.RenameAsync, request => UserQueries.ById(request.Id),
+        options => options.Invalidate(UserQueries.Searches));
+    private MutationResult<int> Remove => field ??= UseMutation<int>(Api.RemoveFavoriteAsync,
+        options => options.InvalidateFor(id => UserQueries.ById(id)).Invalidate(UserQueries.Favorites));
+}

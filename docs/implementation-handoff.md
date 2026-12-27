@@ -1,6 +1,6 @@
 # Verify changes to FeralBool.BlazorQuery
 
-Use this guide when a change affects the [public API](public-api.md), rendering, or packaging. For application code, start with the [Blazor examples](blazor-examples.md). The [1.0 design](v1.0.md#implementation-plan) explains the original milestones.
+Use this guide when a change affects the [public API](public-api.md), rendering, or packaging. For application code, start with the [Blazor examples](blazor-examples.md).
 
 ## Build the library and run the tests
 
