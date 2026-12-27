@@ -35,6 +35,27 @@ public sealed partial class LifecycleTests
     }
 
     [Fact]
+    public async Task A_scope_closed_before_display_acknowledgement_leaves_no_partial_subscription()
+    {
+        await using var provider = new ServiceCollection().AddBlazorQueries().BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var errors = new List<Exception>();
+        await using var display = new Display(scope.ServiceProvider, errors.Add);
+        await display.Dispatcher.InvokeAsync(async () =>
+        {
+            var panel = display.Add<ReentrantPanel>();
+            var gate = display.HoldNextDisplay();
+            await panel.SetParametersAsync(ParameterView.Empty);
+            scope.Dispose();
+            gate.SetResult();
+            await UntilAsync(() => errors.Count > 0);
+            display.Remove(panel);
+            Assert.IsType<ObjectDisposedException>(Assert.Single(errors).GetBaseException());
+            Assert.Equal(0, panel.Calls);
+        }).WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
     public async Task A_render_during_the_first_fetch_does_not_leave_a_subscription_after_disposal()
     {
         await using var provider = new ServiceCollection().AddBlazorQueries().BuildServiceProvider();
@@ -362,7 +383,8 @@ public sealed partial class LifecycleTests
     }
 
 #pragma warning disable BL0006 // Only the test display controls when .NET 10 acknowledges a render batch.
-    private sealed class Display(IServiceProvider provider) : Renderer(provider, NullLoggerFactory.Instance)
+    private sealed class Display(IServiceProvider provider, Action<Exception>? onError = null)
+        : Renderer(provider, NullLoggerFactory.Instance)
     {
         public IQueryClient Client { get; } = provider.GetRequiredService<IQueryClient>();
         private readonly Dictionary<IComponent, int> _roots = [];
@@ -396,7 +418,15 @@ public sealed partial class LifecycleTests
             return held?.Task ?? Task.CompletedTask;
         }
 
-        protected override void HandleException(Exception exception) => throw exception;
+        protected override void HandleException(Exception exception)
+        {
+            if (onError is null)
+            {
+                throw exception;
+            }
+
+            onError(exception);
+        }
     }
 #pragma warning restore BL0006
 }

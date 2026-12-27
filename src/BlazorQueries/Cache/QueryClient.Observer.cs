@@ -28,11 +28,11 @@ internal sealed partial class QueryClient
         var freshness = staleTime ?? settings.StaleTime;
         ArgumentOutOfRangeException.ThrowIfLessThan(freshness, TimeSpan.Zero);
         List<Action> callbacks = [];
-        observer = new QueryObserver<T>(this, key, queryFn, changed, rendered.Session);
         lock (_gate)
         {
             ThrowIfDisposed();
             var entry = GetOrCreate(key);
+            observer = new QueryObserver<T>(this, key, queryFn, changed, rendered.Session);
             entry.UnusedSince = null;
             (entry.Observers ??= []).Add(observer);
 
