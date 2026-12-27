@@ -29,7 +29,9 @@ public abstract class QueryComponentBase : RenderBoundary, IDisposable
     {
         set
         {
-            _client = (QueryClient)value.GetRequiredService<IQueryClient>();
+            _client = value.GetService<IQueryClient>() as QueryClient
+                ?? throw new InvalidOperationException(
+                    "QueryComponentBase requires the built-in IQueryClient. Call AddBlazorQueries() and remove any replacement IQueryClient registration.");
             _trace = value.GetService<IQueryTrace>();
         }
     }
