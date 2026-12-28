@@ -81,7 +81,7 @@ Each example runs on its own Razor page.
 Run this in your .NET 10 Interactive Server or standalone WebAssembly app.
 
 ```sh
-dotnet package add BlazorQueries --version 1.0.0 --project .
+dotnet package add BlazorQueries
 ```
 
 In `Program.cs`, put the `using` directive at the top and register services before `builder.Build()`. Include the last line only if you copied [`FavoritesApi.cs`](https://github.com/Boakade/BlazorQueries/blob/main/docs/quick-start.md#add-the-favorites-service).
@@ -92,8 +92,6 @@ using BlazorQueries;
 builder.Services.AddBlazorQueries();
 builder.Services.AddScoped<FavoritesApi>();
 ```
-
-[Upgrade from FeralBool.BlazorQuery](https://github.com/Boakade/BlazorQueries/blob/main/docs/v1.0.0-preview.md#upgrade-an-existing-app)
 
 ## About
 

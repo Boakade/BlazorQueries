@@ -7,7 +7,7 @@ Remove Ada from one favorites list and watch both lists update. The data lives i
 Run this in a .NET 10 Interactive Server or standalone WebAssembly app.
 
 ```sh
-dotnet package add BlazorQueries --version 1.0.0 --project .
+dotnet package add BlazorQueries
 ```
 
 ## Query and remove favorites
