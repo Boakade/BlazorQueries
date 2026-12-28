@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Verify the BlazorQueries .NET 10 directory examples, public query API, and typed cache reads. Check the documented contract or run a consumer against a local assembly.
+description: Verify the BlazorQueries .NET 10 standalone examples, public query API, and typed cache reads. Check the documented contract or run a consumer against a local assembly.
 ---
 
 # Verify BlazorQueries
@@ -28,7 +28,7 @@ Repeat the command with `-Doctor` first whenever anything looks off. It reads th
 pwsh -NoProfile -File $verify
 ```
 
-Expect `PASS contract verification` and exit 0. The driver extracts the actual [cookbook](../../../docs/blazor-examples.md) fences and the client, registration, query and mutation signatures from the [API](../../../docs/public-api.md). It supplies the usual imports, an injected API for the fixed-ID snippet and a method around the registration snippet. `surface.cs.txt` supplies declaration-only scaffolding for members documented in prose. Contract mode never executes the resulting assembly. Its framework reference belongs only to the disposable consumer. A pass establishes Razor and C# compatibility with the documented signatures.
+Expect `PASS contract verification` and exit 0. The driver extracts the actual [cookbook](../../../docs/blazor-examples.md) fences and the client, registration, query and mutation signatures from the [API](../../../docs/public-api.md). It uses the [page map](../../../tests/PackageConsumers/ExamplePages.psd1) and standard component imports. The [test models](../../../tests/PackageConsumers/PreviewModels.cs.txt) support the separate cache consumer and negative checks. `surface.cs.txt` supplies declaration-only scaffolding for members documented in prose. Contract mode never executes the resulting assembly. Its framework reference belongs only to the disposable consumer. A pass establishes Razor and C# compatibility with the documented signatures.
 
 For a trusted local implementation build, select the exact DLL. Use client mode to exercise typed cache reads in isolation. Remove `-ClientOnly` to require the complete cookbook against the real assembly. Neither mode uses the declaration scaffold. The following command discovers the single Release output under the library directory and stops if the build is missing or ambiguous.
 
@@ -56,4 +56,4 @@ The helper disables persistent build servers and removes only its own `work` dir
 
 ## Helpers
 
-`verify.ps1` is the sole entry point. `surface.cs.txt` and `consumer.cs.txt` are inputs to the scratch build. The consumer is compiled in all modes and executed only with `-Assembly`. Keep the declaration file aligned with the documented keys, result types, and options. The [package checks](../../../tests/PackageConsumers/README.md) compile the README and the GitHub quick start separately.
+`verify.ps1` is the sole entry point. `surface.cs.txt` and `consumer.cs.txt` are inputs to the scratch build. The consumer is compiled in all modes and executed only with `-Assembly`. Keep the declaration file aligned with the documented keys, result types, and options. The [package checks](../../../tests/PackageConsumers/README.md) compile the README and the favorites quick start separately.

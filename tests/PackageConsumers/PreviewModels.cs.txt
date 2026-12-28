@@ -1,0 +1,24 @@
+using BlazorQueries;
+
+namespace PreviewFixtures;
+
+public sealed record UserDto(int Id, string Name, int TeamId);
+public sealed record RenameRequest(int Id, string Name);
+
+public interface IUserApi
+{
+    Task<UserDto> GetByIdAsync(int id, CancellationToken ct);
+    Task<UserDto> RenameAsync(RenameRequest request, CancellationToken ct);
+    Task RemoveFavoriteAsync(int id, CancellationToken ct);
+}
+
+public static class UserQueries
+{
+    public static QueryKey<int, UserDto> ById(int id) => new("users.by-id", id);
+    public static QueryOptions<UserDto> Profile(int id, IUserApi api) =>
+        QueryOptions.Create(ById(id), api.GetByIdAsync, TimeSpan.FromMinutes(1));
+
+    public static QueryKey<int> UnreadCount { get; } = new("inbox.unread");
+    public static QueryKey<UserDto[]> Favorites { get; } = new("users.favorites");
+    public static QueryGroup Searches { get; } = new("users.search");
+}

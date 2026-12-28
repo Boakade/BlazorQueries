@@ -1,6 +1,6 @@
 # BlazorQueries API reference
 
-Version `1.0.0` uses the `BlazorQueries` namespace. [Upgrade an existing app](v1.0.0-preview.md#upgrade-an-existing-app) or follow the [quick start](quick-start.md) for a working page. The snippets below use the [directory models and service](blazor-examples.md#shared-application-types).
+Version `1.0.0` uses the `BlazorQueries` namespace. [Upgrade an existing app](v1.0.0-preview.md#upgrade-an-existing-app) or [try a single feature](blazor-examples.md).
 
 | Goal | API |
 | --- | --- |
@@ -18,27 +18,16 @@ Version `1.0.0` uses the `BlazorQueries` namespace. [Upgrade an existing app](v1
 `UseQuery` returns a snapshot for one key and one render. A component reads a new snapshot when it renders again. The data and error checks are independent. A failed refresh can leave both visible.
 
 ```razor
-@page "/users"
-@inject IUserApi Api
+@using BlazorQueries
+@inherits QueryComponentBase
 
-@if (Users.IsLoading)
-{
-	<p>Loading users…</p>
+@{
+	var key = new QueryKey<string>("greeting");
+	var greeting = UseQuery(key, ct => Task.FromResult("Hello"));
 }
-@if (Users.HasData)
-{
-	<p>@Users.Data?.Length users</p>
-}
-@if (Users.IsError)
-{
-	<button @onclick="Users.RefetchAsync">Retry</button>
-}
-
-@code
-{
-	private QueryResult<UserDto[]> Users =>
-		UseQuery(UserQueries.All, Api.GetAllAsync);
-}
+@if (greeting.IsLoading) { <p>Loading…</p> }
+@if (greeting.HasData) { <p>@greeting.Data</p> }
+@if (greeting.IsError) { <button @onclick="greeting.RefetchAsync">Retry</button> }
 ```
 
 | Member | Meaning |
@@ -66,35 +55,25 @@ Version `1.0.0` uses the `BlazorQueries` namespace. [Upgrade an existing app](v1
 
 ### TryGetData
 
-Both forms answer a yes-or-no question and return the value through C#'s `out` parameter. Neither starts a request.
+Use `result.TryGetData` for the displayed value, including [previous rows during paging](#query-options). Use [`QueryClient.TryGetData`](blazor-examples.md#check-for-a-cached-zero) for an exact cache lookup. Neither starts a request.
 
-- `result.TryGetData(out var value)` checks what this component can display. It includes [previous rows during paging](#query-options).
-- `QueryClient.TryGetData(key, out var value)` checks the cache for that exact key. It excludes placeholders.
+```razor
+@using BlazorQueries
+@inherits QueryComponentBase
 
-For example, while page 2 loads for the first time, the result can return `true` with page 1's rows. The client lookup for page 2 returns `false`.
+@{
+	var key = new QueryKey<int>("unread");
+	var unread = UseQuery(key, ct => Task.FromResult(0));
+}
+@if (unread.TryGetData(out var count)) { <p>Unread: @count</p> }
+```
 
 | Read result | Returned Boolean | Output value |
 | --- | --- | --- |
-| Unread count still missing | `false` | `0` |
+| No count yet | `false` | `0` |
 | Inbox is empty | `true` | `0` |
 | A Boolean query returned false | `true` | `false` |
 | A nullable query returned null | `true` | `null` |
-
-In this example, `out var person` declares a local variable. The key specifies a non-nullable `UserDto`, so the compiler permits `person.Name` inside the successful branch. For a nullable result type, the value can still be null there.
-
-```razor
-@if (Profile.TryGetData(out var person))
-{
-	<h1>@person.Name</h1>
-}
-```
-
-The `Profile` getter uses the current route parameter. Declare it in `@code` or in the [code-behind file](blazor-examples.md#user-details).
-
-```csharp
-private QueryResult<UserDto> Profile =>
-	UseQuery(UserQueries.ById(Id), Api.GetByIdAsync);
-```
 
 ## Registration
 
@@ -115,7 +94,7 @@ The following directives in the pages folder's `_Imports.razor` give components 
 @inherits QueryComponentBase
 ```
 
-A component that needs an unrelated base class can [inject the client directly](blazor-examples.md#refresh-from-an-existing-component). The client provides imperative operations without a live subscription.
+To keep an existing base class, [inject `IQueryClient`](blazor-examples.md#one-time-read) for reads and writes without a subscription.
 
 ```csharp
 public static IServiceCollection AddBlazorQueries(
@@ -151,13 +130,12 @@ QueryGroup(string name)
 `QueryKey<T>` identifies a result of type `T`. `QueryKey<TArg, T>` derives from it and exposes the read-only `Argument`. Both keys and `QueryGroup` derive from `QueryTarget`, which exposes the read-only `Name`. Custom key subclasses are unsupported.
 
 ```csharp
-public static class UserQueries
+public static class Keys
 {
-	public static QueryKey<UserDto[]> All { get; } = new("users.all");
-	public static QueryKey<int, UserDto> ById(int id) => new("users.by-id", id);
-	public static QueryGroup Searches { get; } = new("users.search");
-	public static QueryKey<UserFilter, UserPage> Search(UserFilter input)
-		=> new(Searches.Name, input);
+	public static QueryKey<int> Unread { get; } = new("unread");
+	public static QueryKey<int, string> Name(int id) => new("name", id);
+	public static QueryGroup Scores { get; } = new("scores");
+	public static QueryKey<int, int> Score(int id) => new(Scores.Name, id);
 }
 ```
 
@@ -193,7 +171,7 @@ QueryResult<T> UseQuery<TArg, T>(
 	QueryOptions? options = null) where TArg : notnull
 ```
 
-Reading a query property in the component's markup subscribes the component to the key. The [repository example](quick-start.md#show-the-repository) passes `GitHub.GetRepositoryAsync` directly to `UseQuery`.
+Reading a query property in the component's markup subscribes the component to the key. The [favorites example](quick-start.md#query-and-remove-favorites) passes `Api.GetFavoritesAsync` directly to `UseQuery`.
 
 Pass a [query definition](#query-options) to reuse the same read across a link and a page. The key overloads accept a function that takes a cancellation token, with or without the key's argument. The argument stays the same on every attempt. This keeps retries tied to the original ID even if a route parameter changes.
 
@@ -216,7 +194,7 @@ Overrides of `OnAfterRender(bool)` and `Dispose(bool)` must call the base implem
 
 ### Query options
 
-Use `QueryOptions.Create(key, fetch)` or `QueryOptions.Create(key, fetch, staleTime)` to define a read. Both accept the same key and fetch pairs as `UseQuery`. The result is a `QueryOptions<T>` with a read-only `QueryKey<T> Key`. The definition binds the original argument for retries. Keep it within the lifetime of the services it captures. See the [profile factory](blazor-examples.md#give-each-read-a-key).
+[Share a query definition](blazor-examples.md#prefetch-on-intent) with `QueryOptions.Create(key, fetch)` or `QueryOptions.Create(key, fetch, staleTime)`. Both accept the same key and fetch pairs as `UseQuery`. The resulting `QueryOptions<T>` exposes its read-only `QueryKey<T> Key` and keeps the original argument for retries. Keep the definition within the lifetime of the services it captures.
 
 For a component, pass a separate `QueryOptions` to override freshness or keep previous rows. It has two init-only properties.
 
@@ -225,7 +203,7 @@ For a component, pass a separate `QueryOptions` to override freshness or keep pr
 | `TimeSpan? StaleTime` | `null` | Uses the definition's window, then the client default. Zero makes cached data immediately stale. Different components can use different windows for the same key. |
 | `bool KeepPreviousData` | `false` | Shows the previous successful result while a new argument loads without data. |
 
-Both selections must opt in and share the same name and types. Use one pager per component. The library cannot tell a page change from a filter or identity change. Include the user, tenant, and filter in the query key and in the component's `@key`. Include the page number only in the query key. See [search and paging](blazor-examples.md#search-and-paging).
+Enable `KeepPreviousData` on both pages. Use one pager per component and keep the query name and types the same. Include the user, tenant, and filter in both the query key and the component's `@key`. Include the page number only in the query key. This prevents a new account or filter from showing previous rows. See [paging](blazor-examples.md#paging).
 
 The placeholder never enters the new key's cache. It disappears on failure, branch removal, or `Clear()`. The old page can still have a cached value after the new page fails.
 
@@ -272,10 +250,11 @@ Custom `IQueryClient` implementations can use definitions without a freshness wi
 These two lookups use the result type from the key. The second gives the caller a separate indication of whether the value exists.
 
 ```csharp
-UserDto? user = QueryClient.GetData(UserQueries.ById(id));
-if (QueryClient.TryGetData(UserQueries.ById(id), out var cached))
+var key = new QueryKey<int>("unread");
+int count = QueryClient.GetData(key);
+if (QueryClient.TryGetData(key, out var cached))
 {
-	Console.WriteLine(cached.Name);
+	Console.WriteLine(cached);
 }
 ```
 

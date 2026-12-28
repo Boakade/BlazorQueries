@@ -11,13 +11,13 @@ A developer can show a cached profile without loading it, distinguish a missing 
 
 ## How to get to it (user POV)
 
-Use the [cache-only snippets](../../../../docs/blazor-examples.md#cache-only-read) for a recent profile and unread badge. Use `UnreadSnapshot.razor` for “Check unread messages”. A service can resolve `IQueryClient` through dependency injection.
+Try [Cache Ada](../../../../docs/blazor-examples.md#cache-only-read) at `/examples/cache`, **Mark all read** at `/examples/unread`, and **Check time** at `/examples/once`.
 
 ## Driving it with verify.ps1
 
 Preconditions: Run the doctor for the selected mode. Runtime checks need a trusted local implementation DLL with registration, keys and client operations.
 
-- **Compile lookups.** Run `pwsh -NoProfile -File $verify`. Require `RecentUserLink.razor`, `UnreadBadge.razor` and `UnreadSnapshot.razor` in the transcript and a clean compile.
+- **Compile lookups.** Run `pwsh -NoProfile -File $verify`. Require `CachedName.razor`, `UnreadBadge.razor` and `Clock.razor` in the transcript and a clean compile.
 - **Prove invalid calls fail.** Inspect `Invalid.cs` and `reject.log` from the same drive. Lines 6 and 8 must reject group reads and writes with CS0411 or CS1503. Line 7 must reject assigning a profile to a string with CS0029 or CS0266. Require a nonzero rejection build exit and a successful overall drive.
 - **Read real values.** Run `pwsh -NoProfile -File $verify -Assembly $dll -ClientOnly`. Inspect `cache.log` for an absent and pending profile, one fetch, an equal-key hit, isolation in the second scope, missing and cached zero, cached null and cleared entries. Require exit 0.
 

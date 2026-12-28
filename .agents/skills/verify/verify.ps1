@@ -26,21 +26,12 @@ if ($Assembly) {
     $mode = if ($ClientOnly) { 'client' } else { 'assembly' }
 }
 $inputs = @('docs/public-api.md','docs/blazor-examples.md',"$PSScriptRoot/verify.ps1","$PSScriptRoot/surface.cs.txt","$PSScriptRoot/consumer.cs.txt")
+$map = 'tests/PackageConsumers/ExamplePages.psd1'
+$models = 'tests/PackageConsumers/PreviewModels.cs.txt'
+$inputs += $map, $models
 if ($Assembly) { $inputs += $Assembly }
 $hashes = Get-FileHash -LiteralPath $inputs | ForEach-Object { "$($_.Hash) $($_.Path)" }
-$pages = [ordered]@{
-    'Shared application types' = 'Models.cs','UserQueries.cs','Register.cs','_Imports.razor','Fixed.razor'
-    'Cache-only read' = 'RecentUserLink.razor','UnreadBadge.razor'
-    'One-time read' = 'UnreadSnapshot.razor'
-    'Directory' = 'DirectoryPage.razor'
-    'User details' = 'UserDetails.razor.cs','UserDetails.razor'
-    'Prefetch on intent' = 'UserLink.razor'
-    'Account overview' = 'AccountOverview.razor'
-    'Search and paging' = 'UserSearch.razor','UserResults.razor'
-    'Rename a user' = 'RenameUser.razor'
-    'Remove a favorite' = 'Favorites.razor'
-    'Refresh from an existing component' = 'DirectoryToolbar.razor'
-}
+$pages = Import-PowerShellDataFile $map
 
 function Get-Examples([string]$markdown, [string]$heading) {
     $section = [regex]::Match($markdown, '(?ms)^## ' + [regex]::Escape($heading) + '\r?\n(.*?)(?=^## |\z)')
@@ -52,15 +43,16 @@ function Get-Examples([string]$markdown, [string]$heading) {
 $files = [ordered]@{}
 foreach ($heading in $pages.Keys) {
     $snippets = @(Get-Examples $book $heading)
-    $names = @($pages[$heading])
-    if ($snippets.Count -ne $names.Count) { throw "Check the example map for $heading" }
-    for ($i=0; $i -lt $names.Count; $i++) { $files[$names[$i]] = $snippets[$i] }
+    $name = $pages[$heading]
+    if ($snippets.Count -ne 1 -or $name -notmatch '^[A-Za-z]+\.razor$') { throw "Check the example map for $heading" }
+    $files.Add($name, $snippets[0])
 }
 $client = @(Get-Examples $api 'IQueryClient')[0]
 if (!$client.Contains('T? GetData<T>(QueryKey<T> key)')) { throw 'Check the GetData contract.' }
 if ($ClientOnly) {
-    $files = [ordered]@{'Models.cs'=$files['Models.cs'];'UserQueries.cs'=$files['UserQueries.cs']}
+    $files.Clear()
 }
+$files['PreviewModels.cs'] = Get-Content -LiteralPath $models -Raw
 $identity = "mode=$mode sdk=$sdk HEAD=$revision examples=$($files.Count)"
 Write-Output $identity
 if ($Doctor) {
@@ -138,22 +130,12 @@ try {
 </Project>
 "@ | Set-Content DirectoryApp.csproj
         @'
-@using DirectoryApp
 @using Microsoft.AspNetCore.Components
 @using Microsoft.AspNetCore.Components.Web
 @using Microsoft.AspNetCore.Components.Forms
 '@ | Set-Content _Imports.razor
         foreach ($name in $files.Keys) {
-            $body = $files[$name]
-            $path = Join-Path $folder $name
-            switch ($name) {
-                'Fixed.razor' { $body = '@inject IUserApi Api' + [Environment]::NewLine + $body }
-                'Register.cs' {
-                    $body = $body.Replace('using BlazorQueries;', 'using BlazorQueries; static class Registration { public static void Register(Microsoft.AspNetCore.Builder.WebApplicationBuilder builder) {') + ' } }'
-                }
-                'DirectoryToolbar.razor' { $path = $name }
-            }
-            Set-Content -LiteralPath $path -Value $body
+            Set-Content -LiteralPath (Join-Path $folder $name) -Value $files[$name]
         }
         Invoke-CompilerStep @('restore','--configfile','NuGet.Config','--disable-build-servers') 'restore'
         $build = @('build','--no-restore','--disable-build-servers','--nologo','-c','Release')
@@ -163,7 +145,7 @@ try {
         if ($Assembly) { Invoke-CompilerStep @($dll) 'cache' }
         @'
 using BlazorQueries;
-using DirectoryApp;
+using PreviewFixtures;
 static class Invalid
 {
     static void Check(IQueryClient client) {

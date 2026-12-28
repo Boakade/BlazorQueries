@@ -34,26 +34,6 @@ function Read-Examples([string]$Document, [hashtable]$Sections) {
     return $files
 }
 
-$book = Read-Examples 'blazor-examples.md' @{
-    'Shared application types' = 'Models.cs','UserQueries.cs','Program.cs','_Imports.razor','Fixed.razor'
-    'Cache-only read' = 'RecentUserLink.razor','UnreadBadge.razor'
-    'One-time read' = 'UnreadSnapshot.razor'
-    'Directory' = 'DirectoryPage.razor'
-    'User details' = 'UserDetails.razor.cs','UserDetails.razor'
-    'Prefetch on intent' = 'UserLink.razor'
-    'Account overview' = 'AccountOverview.razor'
-    'Search and paging' = 'UserSearch.razor','UserResults.razor'
-    'Rename a user' = 'RenameUser.razor'
-    'Remove a favorite' = 'Favorites.razor'
-    'Refresh from an existing component' = 'DirectoryToolbar.razor'
-}
-$proposal = Read-Examples 'v1.0.md' @{
-    'The first page' = '_Imports.razor','Fixed.razor','UserQueries.cs','UserDetails.razor.cs','UserDetails.razor'
-    'Choosing a read' = 'Read.cs'
-}
-$proposal['Models.cs'] = $book['Models.cs']
-$proposal['Program.cs'] = "using BlazorQueries;`nbuilder.Services.AddBlazorQueries();"
-
 function Read-Blocks([string]$path, [int]$count) {
     $markdown = Get-Content -LiteralPath $path -Raw
     $blocks = [regex]::Matches($markdown, '(?ms)^```(?:razor|csharp)\r?\n(.*?)^```\r?$')
@@ -119,22 +99,61 @@ static class Read
     if ($LASTEXITCODE) { throw "Compilation failed in $Directory." }
 }
 
-Build-Examples "$Work/Proposal" $proposal
-if (!$Baseline) {
+if ($Baseline) {
+    $book = Read-Examples 'blazor-examples.md' @{
+        'Shared application types' = 'Models.cs','UserQueries.cs','Program.cs','_Imports.razor','Fixed.razor'
+        'Cache-only read' = 'RecentUserLink.razor','UnreadBadge.razor'
+        'One-time read' = 'UnreadSnapshot.razor'
+        'Directory' = 'DirectoryPage.razor'
+        'User details' = 'UserDetails.razor.cs','UserDetails.razor'
+        'Prefetch on intent' = 'UserLink.razor'
+        'Account overview' = 'AccountOverview.razor'
+        'Search and paging' = 'UserSearch.razor','UserResults.razor'
+        'Rename a user' = 'RenameUser.razor'
+        'Remove a favorite' = 'Favorites.razor'
+        'Refresh from an existing component' = 'DirectoryToolbar.razor'
+    }
+    $proposal = Read-Examples 'v1.0.md' @{
+        'The first page' = '_Imports.razor','Fixed.razor','UserQueries.cs','UserDetails.razor.cs','UserDetails.razor'
+        'Choosing a read' = 'Read.cs'
+    }
+    $proposal['Models.cs'] = $book['Models.cs']
+    $api = Read-Blocks "$Root/docs/public-api.md" 12
+    $contract = @{
+        'Models.cs' = $book['Models.cs']
+        'DirectoryPage.razor' = $api[0]
+        'Details.razor' = "@inject IUserApi Api`n$($api[1])`n@code { [Parameter] public int Id { get; set; }`n$($api[2])`n}"
+        'Program.cs' = "using BlazorQueries;`n$($api[3])"
+        '_Imports.razor' = $api[4]
+        'UserQueries.cs' = "using BlazorQueries;`nnamespace DirectoryApp;`n$($api[7])"
+        'Read.cs' = $api[10]
+    }
+} else {
+    $pages = Import-PowerShellDataFile "$PSScriptRoot/ExamplePages.psd1"
+    $book = Read-Examples 'blazor-examples.md' $pages
+    $book['Program.cs'] = "using BlazorQueries;`nbuilder.Services.AddBlazorQueries();"
     $book['Preview.razor'] = Get-Content -LiteralPath "$PSScriptRoot/Preview.razor" -Raw
-}
-Build-Examples "$Work/Book" $book
+    $book['PreviewModels.cs'] = Get-Content -LiteralPath "$PSScriptRoot/PreviewModels.cs.txt" -Raw
 
-$api = Read-Blocks "$Root/docs/public-api.md" 12
-Build-Examples "$Work/Contract" @{
-    'Models.cs' = $book['Models.cs']
-    'DirectoryPage.razor' = $api[0]
-    'Details.razor' = "@inject IUserApi Api`n$($api[1])`n@code { [Parameter] public int Id { get; set; }`n$($api[2])`n}"
-    'Program.cs' = "using BlazorQueries;`n$($api[3])"
-    '_Imports.razor' = $api[4]
-    'UserQueries.cs' = "using BlazorQueries;`nnamespace DirectoryApp;`n$($api[7])"
-    'Read.cs' = $api[10]
+    $proposal = Read-Examples 'v1.0.md' @{
+        'A query in code-behind' = 'UserDetails.razor','UserDetails.razor.cs'
+        'Choosing a read' = 'Read.cs'
+    }
+    $api = Read-Blocks "$Root/docs/public-api.md" 11
+    $contract = @{
+        'Greeting.razor' = $api[0]
+        'Unread.razor' = $api[1]
+        'Program.cs' = "using BlazorQueries;`n$($api[2])"
+        '_Imports.razor' = $api[3]
+        'Keys.cs' = "using BlazorQueries;`n$($api[6])"
+        'Read.cs' = $api[9]
+    }
 }
+$proposal['Program.cs'] = "using BlazorQueries;`nbuilder.Services.AddBlazorQueries();"
+
+Build-Examples "$Work/Proposal" $proposal
+Build-Examples "$Work/Book" $book
+Build-Examples "$Work/Contract" $contract
 $readmePath = $Baseline ? "$Root/README.md" : "$env:NUGET_PACKAGES/blazorqueries/$Version/README.md"
 if ($Baseline) {
     $registration, $imports, $page = Read-Blocks $readmePath 3
@@ -145,22 +164,26 @@ if ($Baseline) {
         'Register the service' = 'Program.cs'
         'Display and add todos' = $component
     }
+    $guide['_Imports.razor'] = $imports
 } else {
-    $service, $registration, $imports, $page = Read-Blocks $readmePath 4
-    $guideDirectory = "$Work/QuickStart"
-    $component = 'RepositoryStats.razor'
-    $guide = Read-Examples 'quick-start.md' @{
-        'Read the repository' = 'GitHubApi.cs'
-        'Register the services' = 'Program.cs'
-        'Show the repository' = $component
+    $readme = Get-Content -LiteralPath $readmePath -Raw
+    foreach ($heading in $pages.Keys) {
+        $anchor = $heading.ToLowerInvariant().Replace(' ', '-')
+        if (!$readme.Contains("blazor-examples.md#$anchor)")) {
+            throw "Missing README link to '$heading'."
+        }
     }
-    if ($guide['GitHubApi.cs'].ReplaceLineEndings() -cne $service.ReplaceLineEndings()) {
-        throw 'The packaged README and quick start use different GitHub services.'
+    $query, $mutation, $registration = Read-Blocks $readmePath 3
+    $guideDirectory = "$Work/QuickStart"
+    $component = 'Favorites.razor'
+    $page = "$query`n$mutation"
+    $guide = Read-Examples 'quick-start.md' @{
+        'Add the favorites service' = 'FavoritesApi.cs','Program.cs'
+        'Query and remove favorites' = $component
+        'Try it' = 'FavoritesPage.razor'
     }
 }
-$guide['_Imports.razor'] = $imports
 $readmeFiles = $guide.Clone()
-if (!$Baseline) { $readmeFiles['GitHubApi.cs'] = $service }
 $readmeFiles['Program.cs'] = $registration
 $readmeFiles[$component] = $page
 Build-Examples "$Work/Readme" $readmeFiles
@@ -172,7 +195,7 @@ if ($Baseline) {
 
 @'
 using BlazorQueries;
-using DirectoryApp;
+using PreviewFixtures;
 static class Invalid
 {
     static void Check(IQueryClient client) {

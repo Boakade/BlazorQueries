@@ -1,0 +1,17 @@
+@{
+    'Load a list' = 'NameList.razor'
+    'Refresh a result' = 'RefreshNumber.razor'
+    'Retry a failed read' = 'RetryRead.razor'
+    'Change the query key' = 'UserDetails.razor'
+    'Cache-only read' = 'CachedName.razor'
+    'Check for a cached zero' = 'UnreadBadge.razor'
+    'One-time read' = 'Clock.razor'
+    'Prefetch on intent' = 'ProfilePreview.razor'
+    'Parallel queries' = 'ParallelReads.razor'
+    'Dependent queries' = 'TeamName.razor'
+    'Search on submit' = 'NameSearch.razor'
+    'Paging' = 'PagedResults.razor'
+    'Rename a user' = 'RenameUser.razor'
+    'Remove a favorite' = 'RemoveFavorite.razor'
+    'Refresh a group' = 'Scores.razor'
+}

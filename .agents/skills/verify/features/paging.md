@@ -1,23 +1,17 @@
 # Dependent reads and paging
 
-A developer can fetch unrelated panels independently, wait for a team ID and page search results.
+## How to get to it
 
-## Sub-features
+Use the [standalone pages](../../../../docs/blazor-examples.md#parallel-queries).
 
-- `overview` binds profile and unread count independently, then selects a team.
-- `search` applies a term and keys the results component.
-- `paging` binds Previous, Next, placeholder status and Retry.
-
-## How to get to it (user POV)
-
-Embed `AccountOverview.razor` with a user ID. Use the [search page](../../../../docs/blazor-examples.md#search-and-paging) at `/users/search`. Enter a term in “Find users”, choose Search, then Next or Previous.
+- Open `/examples/parallel` and check that the name appears before the unread count.
+- Open `/examples/team` and check for **Team 7**.
+- Search for **Ben** at `/examples/search`.
+- Select **Next** at `/examples/paging`. Page 1 stays visible until page 2 loads.
 
 ## Driving it with verify.ps1
 
-Preconditions: Run the contract doctor. Library mode also needs a full implementation build.
-
-- **Compile the branches.** Run `pwsh -NoProfile -File $verify`. Find `AccountOverview.razor`, `UserSearch.razor` and `UserResults.razor` together in the transcript. Check the Release build for zero errors.
-- **Check library compatibility.** Run `pwsh -NoProfile -File $verify -Assembly $dll`. Require successful compilation of the typed team and page fetchers and the previous-data option.
+Run the doctor for each mode. Run `pwsh -NoProfile -File $verify`, then repeat with `-Assembly $dll`. Require a clean build with `ParallelReads.razor`, `TeamName.razor`, `NameSearch.razor`, and `PagedResults.razor` in the transcript.
 
 ## Gotchas
 

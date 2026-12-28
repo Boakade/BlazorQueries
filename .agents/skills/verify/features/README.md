@@ -4,10 +4,10 @@ Use the [driver](../SKILL.md) from the repository root. Set `$verify = '.agents/
 
 | Journey | Available proof | Further evidence |
 | --- | --- | --- |
-| [Register and observe](profiles.md) | Folder imports, Razor locals, partial class and typed fetchers compile | Real rerenders, navigation, disposal |
+| [Register and observe](profiles.md) | Local data, route keys, refresh, retry and prefetch compile | Real rerenders, navigation, disposal |
 | [Typed cache](cache.md) | Inference and three prohibited uses | Real client reads, request counts, scope isolation |
-| [Dependent reads and paging](paging.md) | Branches, typed filters and paging controls compile | Selection changes and placeholder behavior |
-| [Save, remove and refresh](writes.md) | Both mutation shapes and injected client compile | Write counts, refresh and error recovery |
+| [Dependent reads and paging](paging.md) | Parallel reads, dependent queries, submitted terms and paging compile | Selection changes and placeholder behavior |
+| [Save, remove and refresh](writes.md) | Both mutation shapes and group invalidation compile | Write counts, refresh and error recovery |
 
 Use a new invocation for each proof run. One full build covers all mapped syntax paths. Report the mode, revision, evidence directory and which entry points actually ran. The feature ID and its source filename identify the example in the transcript. Preserve unsuccessful attempts. A setup failure, an unrelated compiler error or an unavailable host cannot satisfy a negative test.
 

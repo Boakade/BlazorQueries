@@ -1,4 +1,4 @@
-using DirectoryApp;
+using PreviewFixtures;
 using BlazorQueries;
 using Microsoft.Extensions.DependencyInjection;
 

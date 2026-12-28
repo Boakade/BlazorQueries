@@ -1,24 +1,17 @@
-# Register and observe profiles
+# Register and observe queries
 
-A developer registers query services once and declares live reads in markup or a separate C# partial class.
+## How to get to it
 
-## Sub-features
+Register BlazorQueries once. Copy a [standalone page](../../../../docs/blazor-examples.md) into the app.
 
-- `profile-setup` enables the base in the pages folder.
-- `profile-local` uses a fixed list and an ID lambda in markup.
-- `profile-property` selects a route ID in code-behind and binds Refresh and Retry.
-- `profile-warm` prefetches on pointer entry or keyboard focus.
-
-## How to get to it (user POV)
-
-Copy the [shared application types](../../../../docs/blazor-examples.md#shared-application-types), register services and use the pages imports. Start at `/users` in `DirectoryPage.razor`. Follow `UserLink.razor` or navigate directly to `/users/42`. The detail component spans `UserDetails.razor` and `UserDetails.razor.cs`.
+- Open `/examples/list` to see the names.
+- Select **Refresh** at `/examples/refresh` or **Retry** at `/examples/retry`.
+- Open `/examples/users/1` and `/examples/users/2` to change the key.
+- Hover or focus **Show profile** at `/examples/prefetch` before selecting it.
 
 ## Driving it with verify.ps1
 
-Preconditions: Contract doctor succeeds. For real library compilation, select the trusted DLL with the driver's assembly instructions.
-
-- **Compile both styles.** Run `pwsh -NoProfile -File $verify`. Require `Register.cs`, `_Imports.razor`, `Fixed.razor`, `DirectoryPage.razor`, both detail files and `UserLink.razor` in the transcript. Require a successful compile with warnings treated as errors.
-- **Verify real binding.** Run `pwsh -NoProfile -File $verify -Assembly $dll`. Require the same files and a successful compile without the scaffold.
+Run the doctor for each mode. Run `pwsh -NoProfile -File $verify`, then repeat with `-Assembly $dll`. Require a clean build with `NameList.razor`, `RefreshNumber.razor`, `RetryRead.razor`, `UserDetails.razor`, and `ProfilePreview.razor` in the transcript. The [package checks](../../../../tests/PackageConsumers/README.md) compile the separate code-behind example.
 
 ## Gotchas
 

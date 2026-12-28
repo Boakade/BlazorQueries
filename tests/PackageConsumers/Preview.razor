@@ -1,3 +1,6 @@
+@using BlazorQueries
+@using PreviewFixtures
+@inherits QueryComponentBase
 @inject IUserApi Api
 
 <a href="@($"/users/{Id}")" @onfocus="WarmAsync" @onpointerenter="WarmAsync">Open</a>

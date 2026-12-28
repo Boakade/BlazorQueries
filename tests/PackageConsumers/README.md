@@ -31,7 +31,9 @@ The WebAssembly apps use [partial trimming](https://learn.microsoft.com/en-us/as
 
 ## Examples and compatibility
 
-[Examples.ps1](Examples.ps1) compiles the packaged README and the [GitHub repository quick start](../../docs/quick-start.md) as separate apps. It also compiles the directory guides, design examples, API examples, and [preview calls](Preview.razor). It supplies missing imports and application types and skips declaration-only signatures. Compilation makes no GitHub API calls.
+[Examples.ps1](Examples.ps1) compiles the packaged README and the [favorites quick start](../../docs/quick-start.md) as separate apps with the same in-memory service. It also compiles the [standalone pages](../../docs/blazor-examples.md), design examples, API examples, and [preview calls](Preview.razor). It skips declaration-only signatures.
+
+Map each standalone example heading to one Razor file in [ExamplePages.psd1](ExamplePages.psd1). The [test models](PreviewModels.cs.txt) support the preview and cache checks. The pages need only BlazorQueries and standard Blazor imports.
 
 The compiler must reject all six invalid calls at the expected lines. See `examples/reject.log`. Review [new signatures](../../src/BlazorQueries/PublicAPI.Unshipped.txt) against the [1.0.0 baseline](../../src/BlazorQueries/PublicAPI.Shipped.txt). The adapted examples check source migration. Existing binaries still reference the old assembly and need a rebuild.
 

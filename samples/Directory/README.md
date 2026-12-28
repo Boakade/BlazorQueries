@@ -1,6 +1,6 @@
 # BlazorQueries directory sample
 
-Run the app to see [prefetching, paging, and mutations](../../docs/blazor-examples.md) with a local API. Use the request counter to tell a cache hit from a network call. For a smaller example that reads live GitHub data, start with the [quick start](../../docs/quick-start.md).
+Run the app to see [prefetching, paging, and mutations](../../docs/blazor-examples.md) with a local API. Use the request counter to tell a cache hit from a network call. For a smaller example, try the [favorites quick start](../../docs/quick-start.md).
 
 Interactive Server and standalone WebAssembly share [Razor pages](Shared/DirectoryPages) and a [profile query](Shared/DirectoryPages/DirectoryQueries.cs). The sample keeps results fresh for one minute so opening a prefetched profile reuses the response. The library default is zero.
 
